@@ -39,6 +39,56 @@ URL。短链接通常只包含几个字符，而原始的长 URL 可能会非常
 - **美化**：短链接通常更美观、简洁，不会包含一大串字符。
 - **统计和分析**：可以追踪短链接的访问情况，了解用户的行为和喜好。
 
+## 本地开发启动
+
+推荐使用聚合服务模式，只需启动一个 Java 后端。需要 JDK 17、Maven、Node.js、npm、MySQL 8 和 Redis；不需要 Docker 或 Nacos。当前项目使用的 Lombok 版本在 JDK 21 下编译失败。仓库里的 `mvnw` 缺少 `.mvn/wrapper` 配套文件，请使用系统安装的 `mvn`。
+
+1. 在 macOS 上安装并启动本地依赖（已有 MySQL 8、Redis 和 Maven 的话可跳过安装）：
+
+   ```sh
+   brew install mysql@8.0 redis maven openjdk@17
+   brew services start mysql@8.0
+   export PATH="$(brew --prefix mysql@8.0)/bin:$PATH"
+   ```
+
+   Homebrew 首次安装 MySQL 时，root 默认没有密码。先执行 `mysql -u root`，在 MySQL 提示符内运行 `ALTER USER 'root'@'localhost' IDENTIFIED BY 'root';`，然后 `exit`。如果已有 MySQL 实例，确保本地开发账号和下方配置一致。
+
+   回到仓库根目录，创建数据库并导入表结构和示例账号：
+
+   ```sh
+   mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS link CHARACTER SET utf8mb4"
+   mysql -u root -p link < resources/database/link.sql
+   mysql -u root -p link < resources/database/link-data.sql
+   ```
+
+   Redis 需要设置与项目一致的密码。在 `/opt/homebrew/etc/redis.conf` 中将 `# requirepass foobared` 改为 `requirepass 123456`，然后启动：
+
+   ```sh
+   brew services start redis
+   ```
+
+2. 编译并运行聚合服务：
+
+   ```sh
+   export JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"
+   mvn -pl aggregation -am package -DskipTests
+   "$JAVA_HOME/bin/java" -jar aggregation/target/shortlink-aggregation.jar --spring.profiles.active=local
+   ```
+
+   本地配置关闭 Nacos 注册，服务监听 `http://127.0.0.1:8003`，生成的短链接也使用这个地址。MySQL 为 `root/root`，Redis 密码为 `123456`；这些仅用于本机开发。
+
+3. 在另一个终端启动前端：
+
+   ```sh
+   cd console-vue
+   npm ci
+   npm run dev
+   ```
+
+   打开 Vite 输出的本地地址（通常为 `http://localhost:5173`）。前端将 `/api` 请求代理到聚合服务；如需调整后端地址，修改 `console-vue/.env.development` 中的 `VITE_API_PROXY_TARGET`。示例账号为 `admin`，密码为 `admin123456`。
+
+停止本地依赖可运行 `brew services stop mysql@8.0` 和 `brew services stop redis`。如果已安装 Docker，也可改用仓库根目录的 `docker compose up -d --wait`，它会在首次创建数据库卷时自动导入 SQL。
+
 ## 官方文档
 
 - 什么是 SaaS 短链接系统：[https://nageoffer.com/shortlink](https://nageoffer.com/shortlink)
