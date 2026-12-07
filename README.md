@@ -41,7 +41,37 @@ URL。短链接通常只包含几个字符，而原始的长 URL 可能会非常
 
 ## 本地开发启动
 
-推荐使用聚合服务模式，只需启动一个 Java 后端。需要 JDK 17、Maven、Node.js、npm、MySQL 8 和 Redis；不需要 Docker 或 Nacos。当前项目使用的 Lombok 版本在 JDK 21 下编译失败。仓库里的 `mvnw` 缺少 `.mvn/wrapper` 配套文件，请使用系统安装的 `mvn`。
+本项目在 macOS 上可用聚合模式运行。需要 JDK 17、Maven、Node.js、npm、MySQL 8 和 Redis。
+
+### 日常启动
+
+如果数据库已经初始化，直接按以下顺序启动。所有命令从项目根目录执行。
+
+1. 启动 MySQL 和 Redis。
+
+   ```sh
+   brew services start mysql@8.0
+   brew services start redis
+   ```
+
+2. 在一个终端启动后端。首次打包、修改后端代码或没有 JAR 时，先执行下方的打包命令。
+
+   ```sh
+   "$(brew --prefix openjdk@17)/bin/java" -jar aggregation/target/shortlink-aggregation.jar --spring.profiles.active=local
+   ```
+
+   等待日志显示 `Started AggregationServiceApplication`。后端监听 `http://127.0.0.1:8003`，本地生成的短链使用这个地址。
+
+3. 在另一个终端启动前端。
+
+   ```sh
+   cd console-vue
+   npm run dev
+   ```
+
+   打开 Vite 输出的地址（通常是 `http://localhost:5173`）。前端将 `/api` 请求代理到 `8003`。示例账号为 `admin`，密码为 `admin123456`。
+
+### 首次安装和初始化
 
 1. 在 macOS 上安装并启动本地依赖（已有 MySQL 8、Redis 和 Maven 的话可跳过安装）：
 
@@ -67,27 +97,34 @@ URL。短链接通常只包含几个字符，而原始的长 URL 可能会非常
    brew services start redis
    ```
 
-2. 编译并运行聚合服务：
+2. 在项目根目录编译并打包聚合服务。当前的 Lombok 版本需要用 JDK 17 编译。仓库的 `mvnw` 缺少配套文件，使用系统安装的 `mvn`。
 
    ```sh
    export JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"
    mvn -pl aggregation -am package -DskipTests
-   "$JAVA_HOME/bin/java" -jar aggregation/target/shortlink-aggregation.jar --spring.profiles.active=local
    ```
 
-   本地配置关闭 Nacos 注册，服务监听 `http://127.0.0.1:8003`，生成的短链接也使用这个地址。MySQL 为 `root/root`，Redis 密码为 `123456`；这些仅用于本机开发。
+   本地配置关闭 Nacos 服务发现。MySQL 为 `root/root`，Redis 密码为 `123456`，这些是本机开发配置。
 
-3. 在另一个终端启动前端：
+3. 从项目根目录安装前端依赖，之后按「日常启动」运行前后端。
 
    ```sh
    cd console-vue
    npm ci
-   npm run dev
    ```
 
-   打开 Vite 输出的本地地址（通常为 `http://localhost:5173`）。前端将 `/api` 请求代理到聚合服务；如需调整后端地址，修改 `console-vue/.env.development` 中的 `VITE_API_PROXY_TARGET`。示例账号为 `admin`，密码为 `admin123456`。
+### 停止服务与检查端口
 
-停止本地依赖可运行 `brew services stop mysql@8.0` 和 `brew services stop redis`。如果已安装 Docker，也可改用仓库根目录的 `docker compose up -d --wait`，它会在首次创建数据库卷时自动导入 SQL。
+先在前端、后端各自的终端按 `Ctrl+C`，再停止 MySQL 和 Redis。
+
+```sh
+brew services stop mysql@8.0
+brew services stop redis
+```
+
+如果后端提示 `Port 8003 was already in use`，用 `lsof -nP -iTCP:8003 -sTCP:LISTEN` 查看监听进程。已有本项目的后端在运行时，可以直接使用它，或者先停掉旧实例再启动。
+
+如果使用 Docker 运行依赖，可在仓库根目录执行 `docker compose up -d --wait`。首次创建数据库卷时会自动导入 SQL，停止时执行 `docker compose down`。
 
 ## 官方文档
 
