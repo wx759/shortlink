@@ -4,6 +4,21 @@ server:
 spring:
   application:
     name: short-link-project
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    connection-timeout: 1s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: manual
+        concurrency: 2
+        prefetch: 10
   datasource:
     driver-class-name: org.apache.shardingsphere.driver.ShardingSphereDriver
     url: jdbc:shardingsphere:classpath:shardingsphere-config-${database.env:dev}.yaml
@@ -25,7 +40,15 @@ short-link:
   domain:
     default: nurl.ink:8001
   stats:
+    transport: ${SHORT_LINK_STATS_TRANSPORT:rabbitmq}
+    rabbitmq:
+      publish-budget-ms: 250
+      publish-workers: 4
+      retry-delay-ms: 5000
+      max-retries: 3
+      forward-budget-ms: 3000
     locale:
+      timeout-ms: 1000
       amap-key: 824c511f0997586ea016f979fdb23087
   goto-domain:
     white-list:

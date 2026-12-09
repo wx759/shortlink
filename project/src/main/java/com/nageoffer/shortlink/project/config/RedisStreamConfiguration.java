@@ -19,6 +19,7 @@ package com.nageoffer.shortlink.project.config;
 
 import com.nageoffer.shortlink.project.mq.consumer.ShortLinkStatsSaveConsumer;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
@@ -45,6 +46,7 @@ import static com.nageoffer.shortlink.project.common.constant.RedisKeyConstant.S
  */
 @Configuration
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "short-link.stats.transport", havingValue = "redis")
 public class RedisStreamConfiguration {
 
     private final RedisConnectionFactory redisConnectionFactory;

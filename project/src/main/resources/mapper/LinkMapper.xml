@@ -27,6 +27,8 @@
             total_uip = total_uip + #{totalUip}
         WHERE gid = #{gid}
           AND full_short_url = #{fullShortUrl}
+          AND del_flag = 0
+          AND del_time = 0
     </update>
 
     <!-- 分页查询短链接 -->

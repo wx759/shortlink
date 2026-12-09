@@ -41,17 +41,24 @@ URL。短链接通常只包含几个字符，而原始的长 URL 可能会非常
 
 ## 本地开发启动
 
-本项目在 macOS 上可用聚合模式运行。需要 JDK 17、Maven、Node.js、npm、MySQL 8 和 Redis。
+本项目在 macOS 上可用聚合模式运行。需要 JDK 17、Maven、Node.js、npm、MySQL 8、Redis 和 RabbitMQ。
 
 ### 日常启动
 
 如果数据库已经初始化，直接按以下顺序启动。所有命令从项目根目录执行。
 
-1. 启动 MySQL 和 Redis。
+1. 启动 MySQL、Redis 和 RabbitMQ。
 
    ```sh
    brew services start mysql@8.0
    brew services start redis
+   brew services start rabbitmq
+   ```
+
+   已有 `link` 数据库、且是第一次运行 RabbitMQ 版时，从项目根目录执行一次去重表迁移。首次导入新版 `link.sql` 的数据库已经包含这张表。
+
+   ```sh
+   "$(brew --prefix mysql@8.0)/bin/mysql" -h 127.0.0.1 -u root -p link < resources/database/migrations/001-link-stats-event-dedup.sql
    ```
 
 2. 在一个终端启动后端。首次打包、修改后端代码或没有 JAR 时，先执行下方的打包命令。
@@ -76,7 +83,7 @@ URL。短链接通常只包含几个字符，而原始的长 URL 可能会非常
 1. 在 macOS 上安装并启动本地依赖（已有 MySQL 8、Redis 和 Maven 的话可跳过安装）：
 
    ```sh
-   brew install mysql@8.0 redis maven openjdk@17
+   brew install mysql@8.0 redis rabbitmq maven openjdk@17
    brew services start mysql@8.0
    export PATH="$(brew --prefix mysql@8.0)/bin:$PATH"
    ```
@@ -115,16 +122,31 @@ URL。短链接通常只包含几个字符，而原始的长 URL 可能会非常
 
 ### 停止服务与检查端口
 
-先在前端、后端各自的终端按 `Ctrl+C`，再停止 MySQL 和 Redis。
+先在前端、后端各自的终端按 `Ctrl+C`，再停止本地依赖。
 
 ```sh
 brew services stop mysql@8.0
 brew services stop redis
+brew services stop rabbitmq
 ```
 
 如果后端提示 `Port 8003 was already in use`，用 `lsof -nP -iTCP:8003 -sTCP:LISTEN` 查看监听进程。已有本项目的后端在运行时，可以直接使用它，或者先停掉旧实例再启动。
 
-如果使用 Docker 运行依赖，可在仓库根目录执行 `docker compose up -d --wait`。首次创建数据库卷时会自动导入 SQL，停止时执行 `docker compose down`。
+如果使用 Docker 运行依赖，可在仓库根目录执行 `docker compose up -d --wait`。首次创建数据库卷时会自动导入 SQL，停止时执行 `docker compose down`。也可以只运行 `docker compose up -d --wait rabbitmq`，继续使用本机的 MySQL 和 Redis。
+
+从 Compose 启动 RabbitMQ 后，在**启动后端的同一终端**设置下列默认开发账号。如果 Compose 使用了自定义账号，则填相同的值。
+
+```sh
+export RABBITMQ_USER=shortlink RABBITMQ_PASSWORD=shortlink-local
+```
+
+Compose 的管理界面是 `http://127.0.0.1:15672`。`RABBITMQ_HOST` 和 `RABBITMQ_PORT` 可覆盖本地地址 `127.0.0.1:5672`。
+
+### 统计消息切换与恢复
+
+默认使用 RabbitMQ。处理中等待发布确认的预算默认是 250 毫秒，发布异常会记日志并继续跳转。消费失败消息最多进行 3 次显式延迟重试，随后进入 `shortlink.stats.dlq`。人工补发要保留原始 `eventId`。第一版没有 Outbox，发布失败或进程退出时未送出的统计事件可能丢失。
+
+设置 `SHORT_LINK_STATS_TRANSPORT=redis` 并重启可以切回 Redis Stream。切换前先暂停旧路径的流量并核对旧队列里的消息。两条路径不会自动互相补发，Redis 中残留的旧消息也不能直接当作待消费消息重放。
 
 ## 官方文档
 

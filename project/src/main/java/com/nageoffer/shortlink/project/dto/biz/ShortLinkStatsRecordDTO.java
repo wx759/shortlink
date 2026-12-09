@@ -34,6 +34,14 @@ import java.util.Date;
 @AllArgsConstructor
 public class ShortLinkStatsRecordDTO {
 
+    private String eventId;
+
+    @Builder.Default
+    private String eventType = "SHORT_LINK_VISITED";
+
+    @Builder.Default
+    private Integer schemaVersion = 1;
+
     /**
      * 完整短链接
      */

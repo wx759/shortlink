@@ -30,6 +30,24 @@ services:
       timeout: 3s
       retries: 30
 
+  rabbitmq:
+    image: rabbitmq:4.4.1-management
+    hostname: shortlink-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-shortlink}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-shortlink-local}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
 volumes:
   mysql-data:
   redis-data:
+  rabbitmq-data:
