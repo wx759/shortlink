@@ -1,0 +1,607 @@
+{
+  "groupName": "性能测试-基线-20261210",
+  "gid": "W2X088",
+  "purpose": "短链跳转压测固定样本；hot 为前 20 条。目标是本机 HTML 页面，测试只检查 302 Location，不跟随跳转",
+  "links": [
+    {
+      "id": 1,
+      "shortUrl": "http://127.0.0.1:8003/1aWSvR",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=001",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 2,
+      "shortUrl": "http://127.0.0.1:8003/2xzsQd",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=002",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 3,
+      "shortUrl": "http://127.0.0.1:8003/1IOD3W",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=003",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 4,
+      "shortUrl": "http://127.0.0.1:8003/3tLOZT",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=004",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 5,
+      "shortUrl": "http://127.0.0.1:8003/2bDpar",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=005",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 6,
+      "shortUrl": "http://127.0.0.1:8003/1sHbw5",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=006",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 7,
+      "shortUrl": "http://127.0.0.1:8003/2LALru",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=007",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 8,
+      "shortUrl": "http://127.0.0.1:8003/1UkMHl",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=008",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 9,
+      "shortUrl": "http://127.0.0.1:8003/4CZZie",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=009",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 10,
+      "shortUrl": "http://127.0.0.1:8003/ZO6Ye",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=010",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 11,
+      "shortUrl": "http://127.0.0.1:8003/1K4KPo",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=011",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 12,
+      "shortUrl": "http://127.0.0.1:8003/2POLHA",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=012",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 13,
+      "shortUrl": "http://127.0.0.1:8003/1WVJzo",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=013",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 14,
+      "shortUrl": "http://127.0.0.1:8003/1tWzzr",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=014",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 15,
+      "shortUrl": "http://127.0.0.1:8003/AUKEa",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=015",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 16,
+      "shortUrl": "http://127.0.0.1:8003/4WZ6Js",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=016",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 17,
+      "shortUrl": "http://127.0.0.1:8003/27M1hS",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=017",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 18,
+      "shortUrl": "http://127.0.0.1:8003/2hiPPV",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=018",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 19,
+      "shortUrl": "http://127.0.0.1:8003/HfBgk",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=019",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 20,
+      "shortUrl": "http://127.0.0.1:8003/3NytJx",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=020",
+      "trafficClass": "hot"
+    },
+    {
+      "id": 21,
+      "shortUrl": "http://127.0.0.1:8003/2o2VeA",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=021",
+      "trafficClass": "other"
+    },
+    {
+      "id": 22,
+      "shortUrl": "http://127.0.0.1:8003/3KK2Aj",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=022",
+      "trafficClass": "other"
+    },
+    {
+      "id": 23,
+      "shortUrl": "http://127.0.0.1:8003/zJHwC",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=023",
+      "trafficClass": "other"
+    },
+    {
+      "id": 24,
+      "shortUrl": "http://127.0.0.1:8003/P3J17",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=024",
+      "trafficClass": "other"
+    },
+    {
+      "id": 25,
+      "shortUrl": "http://127.0.0.1:8003/1mdiZ3",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=025",
+      "trafficClass": "other"
+    },
+    {
+      "id": 26,
+      "shortUrl": "http://127.0.0.1:8003/1s4Y52",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=026",
+      "trafficClass": "other"
+    },
+    {
+      "id": 27,
+      "shortUrl": "http://127.0.0.1:8003/47X3Sv",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=027",
+      "trafficClass": "other"
+    },
+    {
+      "id": 28,
+      "shortUrl": "http://127.0.0.1:8003/3Do1t1",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=028",
+      "trafficClass": "other"
+    },
+    {
+      "id": 29,
+      "shortUrl": "http://127.0.0.1:8003/3wVldK",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=029",
+      "trafficClass": "other"
+    },
+    {
+      "id": 30,
+      "shortUrl": "http://127.0.0.1:8003/286OJV",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=030",
+      "trafficClass": "other"
+    },
+    {
+      "id": 31,
+      "shortUrl": "http://127.0.0.1:8003/28nYNy",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=031",
+      "trafficClass": "other"
+    },
+    {
+      "id": 32,
+      "shortUrl": "http://127.0.0.1:8003/3UejQN",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=032",
+      "trafficClass": "other"
+    },
+    {
+      "id": 33,
+      "shortUrl": "http://127.0.0.1:8003/3Wip73",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=033",
+      "trafficClass": "other"
+    },
+    {
+      "id": 34,
+      "shortUrl": "http://127.0.0.1:8003/UKfkN",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=034",
+      "trafficClass": "other"
+    },
+    {
+      "id": 35,
+      "shortUrl": "http://127.0.0.1:8003/1theN4",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=035",
+      "trafficClass": "other"
+    },
+    {
+      "id": 36,
+      "shortUrl": "http://127.0.0.1:8003/44BcNr",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=036",
+      "trafficClass": "other"
+    },
+    {
+      "id": 37,
+      "shortUrl": "http://127.0.0.1:8003/2Z9L1P",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=037",
+      "trafficClass": "other"
+    },
+    {
+      "id": 38,
+      "shortUrl": "http://127.0.0.1:8003/1f52Tj",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=038",
+      "trafficClass": "other"
+    },
+    {
+      "id": 39,
+      "shortUrl": "http://127.0.0.1:8003/1E8wha",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=039",
+      "trafficClass": "other"
+    },
+    {
+      "id": 40,
+      "shortUrl": "http://127.0.0.1:8003/1fPy4q",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=040",
+      "trafficClass": "other"
+    },
+    {
+      "id": 41,
+      "shortUrl": "http://127.0.0.1:8003/3bwDFo",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=041",
+      "trafficClass": "other"
+    },
+    {
+      "id": 42,
+      "shortUrl": "http://127.0.0.1:8003/11rKtj",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=042",
+      "trafficClass": "other"
+    },
+    {
+      "id": 43,
+      "shortUrl": "http://127.0.0.1:8003/BiTyH",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=043",
+      "trafficClass": "other"
+    },
+    {
+      "id": 44,
+      "shortUrl": "http://127.0.0.1:8003/3t01t3",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=044",
+      "trafficClass": "other"
+    },
+    {
+      "id": 45,
+      "shortUrl": "http://127.0.0.1:8003/4eoK23",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=045",
+      "trafficClass": "other"
+    },
+    {
+      "id": 46,
+      "shortUrl": "http://127.0.0.1:8003/14gFpD",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=046",
+      "trafficClass": "other"
+    },
+    {
+      "id": 47,
+      "shortUrl": "http://127.0.0.1:8003/31WQRM",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=047",
+      "trafficClass": "other"
+    },
+    {
+      "id": 48,
+      "shortUrl": "http://127.0.0.1:8003/xCvWD",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=048",
+      "trafficClass": "other"
+    },
+    {
+      "id": 49,
+      "shortUrl": "http://127.0.0.1:8003/4QIPol",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=049",
+      "trafficClass": "other"
+    },
+    {
+      "id": 50,
+      "shortUrl": "http://127.0.0.1:8003/1hsDbz",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=050",
+      "trafficClass": "other"
+    },
+    {
+      "id": 51,
+      "shortUrl": "http://127.0.0.1:8003/4ZTOrC",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=051",
+      "trafficClass": "other"
+    },
+    {
+      "id": 52,
+      "shortUrl": "http://127.0.0.1:8003/103KgU",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=052",
+      "trafficClass": "other"
+    },
+    {
+      "id": 53,
+      "shortUrl": "http://127.0.0.1:8003/1v4C8e",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=053",
+      "trafficClass": "other"
+    },
+    {
+      "id": 54,
+      "shortUrl": "http://127.0.0.1:8003/H7KMM",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=054",
+      "trafficClass": "other"
+    },
+    {
+      "id": 55,
+      "shortUrl": "http://127.0.0.1:8003/1wlRrA",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=055",
+      "trafficClass": "other"
+    },
+    {
+      "id": 56,
+      "shortUrl": "http://127.0.0.1:8003/3bcRdb",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=056",
+      "trafficClass": "other"
+    },
+    {
+      "id": 57,
+      "shortUrl": "http://127.0.0.1:8003/2NqWYy",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=057",
+      "trafficClass": "other"
+    },
+    {
+      "id": 58,
+      "shortUrl": "http://127.0.0.1:8003/6yFL6",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=058",
+      "trafficClass": "other"
+    },
+    {
+      "id": 59,
+      "shortUrl": "http://127.0.0.1:8003/3BNWAu",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=059",
+      "trafficClass": "other"
+    },
+    {
+      "id": 60,
+      "shortUrl": "http://127.0.0.1:8003/4FvZm0",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=060",
+      "trafficClass": "other"
+    },
+    {
+      "id": 61,
+      "shortUrl": "http://127.0.0.1:8003/1sckKk",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=061",
+      "trafficClass": "other"
+    },
+    {
+      "id": 62,
+      "shortUrl": "http://127.0.0.1:8003/1LNDo7",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=062",
+      "trafficClass": "other"
+    },
+    {
+      "id": 63,
+      "shortUrl": "http://127.0.0.1:8003/1e5l7q",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=063",
+      "trafficClass": "other"
+    },
+    {
+      "id": 64,
+      "shortUrl": "http://127.0.0.1:8003/12rRXo",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=064",
+      "trafficClass": "other"
+    },
+    {
+      "id": 65,
+      "shortUrl": "http://127.0.0.1:8003/38wh9W",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=065",
+      "trafficClass": "other"
+    },
+    {
+      "id": 66,
+      "shortUrl": "http://127.0.0.1:8003/3PoXt1",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=066",
+      "trafficClass": "other"
+    },
+    {
+      "id": 67,
+      "shortUrl": "http://127.0.0.1:8003/17sKPs",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=067",
+      "trafficClass": "other"
+    },
+    {
+      "id": 68,
+      "shortUrl": "http://127.0.0.1:8003/3qsoqm",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=068",
+      "trafficClass": "other"
+    },
+    {
+      "id": 69,
+      "shortUrl": "http://127.0.0.1:8003/jPHZh",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=069",
+      "trafficClass": "other"
+    },
+    {
+      "id": 70,
+      "shortUrl": "http://127.0.0.1:8003/4ck4vZ",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=070",
+      "trafficClass": "other"
+    },
+    {
+      "id": 71,
+      "shortUrl": "http://127.0.0.1:8003/3a3CmK",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=071",
+      "trafficClass": "other"
+    },
+    {
+      "id": 72,
+      "shortUrl": "http://127.0.0.1:8003/2D3NHL",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=072",
+      "trafficClass": "other"
+    },
+    {
+      "id": 73,
+      "shortUrl": "http://127.0.0.1:8003/pK7tX",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=073",
+      "trafficClass": "other"
+    },
+    {
+      "id": 74,
+      "shortUrl": "http://127.0.0.1:8003/6br57",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=074",
+      "trafficClass": "other"
+    },
+    {
+      "id": 75,
+      "shortUrl": "http://127.0.0.1:8003/2cZuw4",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=075",
+      "trafficClass": "other"
+    },
+    {
+      "id": 76,
+      "shortUrl": "http://127.0.0.1:8003/3jv03T",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=076",
+      "trafficClass": "other"
+    },
+    {
+      "id": 77,
+      "shortUrl": "http://127.0.0.1:8003/3Ed8eA",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=077",
+      "trafficClass": "other"
+    },
+    {
+      "id": 78,
+      "shortUrl": "http://127.0.0.1:8003/346lrg",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=078",
+      "trafficClass": "other"
+    },
+    {
+      "id": 79,
+      "shortUrl": "http://127.0.0.1:8003/1QMTNq",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=079",
+      "trafficClass": "other"
+    },
+    {
+      "id": 80,
+      "shortUrl": "http://127.0.0.1:8003/4UjinX",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=080",
+      "trafficClass": "other"
+    },
+    {
+      "id": 81,
+      "shortUrl": "http://127.0.0.1:8003/XgXpu",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=081",
+      "trafficClass": "other"
+    },
+    {
+      "id": 82,
+      "shortUrl": "http://127.0.0.1:8003/K115O",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=082",
+      "trafficClass": "other"
+    },
+    {
+      "id": 83,
+      "shortUrl": "http://127.0.0.1:8003/28uwQn",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=083",
+      "trafficClass": "other"
+    },
+    {
+      "id": 84,
+      "shortUrl": "http://127.0.0.1:8003/1C6A8I",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=084",
+      "trafficClass": "other"
+    },
+    {
+      "id": 85,
+      "shortUrl": "http://127.0.0.1:8003/ZNUMV",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=085",
+      "trafficClass": "other"
+    },
+    {
+      "id": 86,
+      "shortUrl": "http://127.0.0.1:8003/1Bnkdt",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=086",
+      "trafficClass": "other"
+    },
+    {
+      "id": 87,
+      "shortUrl": "http://127.0.0.1:8003/3bp4IO",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=087",
+      "trafficClass": "other"
+    },
+    {
+      "id": 88,
+      "shortUrl": "http://127.0.0.1:8003/24Yqal",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=088",
+      "trafficClass": "other"
+    },
+    {
+      "id": 89,
+      "shortUrl": "http://127.0.0.1:8003/1aSFP9",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=089",
+      "trafficClass": "other"
+    },
+    {
+      "id": 90,
+      "shortUrl": "http://127.0.0.1:8003/2LOdiu",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=090",
+      "trafficClass": "other"
+    },
+    {
+      "id": 91,
+      "shortUrl": "http://127.0.0.1:8003/2quCa0",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=091",
+      "trafficClass": "other"
+    },
+    {
+      "id": 92,
+      "shortUrl": "http://127.0.0.1:8003/2NAfYV",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=092",
+      "trafficClass": "other"
+    },
+    {
+      "id": 93,
+      "shortUrl": "http://127.0.0.1:8003/2wDG1x",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=093",
+      "trafficClass": "other"
+    },
+    {
+      "id": 94,
+      "shortUrl": "http://127.0.0.1:8003/2dab3C",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=094",
+      "trafficClass": "other"
+    },
+    {
+      "id": 95,
+      "shortUrl": "http://127.0.0.1:8003/2ZPMmv",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=095",
+      "trafficClass": "other"
+    },
+    {
+      "id": 96,
+      "shortUrl": "http://127.0.0.1:8003/1RXkoI",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=096",
+      "trafficClass": "other"
+    },
+    {
+      "id": 97,
+      "shortUrl": "http://127.0.0.1:8003/1pTqI5",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=097",
+      "trafficClass": "other"
+    },
+    {
+      "id": 98,
+      "shortUrl": "http://127.0.0.1:8003/2XWqFN",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=098",
+      "trafficClass": "other"
+    },
+    {
+      "id": 99,
+      "shortUrl": "http://127.0.0.1:8003/18DInq",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=099",
+      "trafficClass": "other"
+    },
+    {
+      "id": 100,
+      "shortUrl": "http://127.0.0.1:8003/4X75Bd",
+      "expectedLocation": "http://127.0.0.1:8003/page/notfound?perf_fixture=100",
+      "trafficClass": "other"
+    }
+  ]
+}
