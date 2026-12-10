@@ -41,13 +41,70 @@ URL。短链接通常只包含几个字符，而原始的长 URL 可能会非常
 
 ## 本地开发启动
 
-本项目在 macOS 上可用聚合模式运行。需要 JDK 17、Maven、Node.js、npm、MySQL 8、Redis 和 RabbitMQ。
+本项目在 macOS 上用聚合模式运行，默认使用 MySQL、Redis 和 RabbitMQ。所有命令都从仓库根目录执行，除非步骤明确要求进入其他目录。需要 JDK 17、Maven、Node.js 和 npm。
 
-### 日常启动
+### 第一次运行（只做一次）
 
-如果数据库已经初始化，直接按以下顺序启动。所有命令从项目根目录执行。
+已经完成某一步的安装或初始化，就跳过该步；不要重复导入 `link-data.sql`。
 
-1. 启动 MySQL、Redis 和 RabbitMQ。
+1. 安装依赖并启动 MySQL：
+
+   ```sh
+   brew install mysql@8.0 redis rabbitmq maven openjdk@17 node
+   brew services start mysql@8.0
+   ```
+
+   全新安装的 Homebrew MySQL，root 初始没有密码。运行 `"$(brew --prefix mysql@8.0)/bin/mysql" -u root`，在 MySQL 提示符中执行 `ALTER USER 'root'@'localhost' IDENTIFIED BY 'root';`，然后执行 `exit`。已有 MySQL 时，确认本地账号密码与配置中的 `root/root` 一致。
+
+2. 创建数据库并导入表结构和示例账号（仅首次初始化数据库时执行）：
+
+   ```sh
+   "$(brew --prefix mysql@8.0)/bin/mysql" -u root -p -e "CREATE DATABASE IF NOT EXISTS link CHARACTER SET utf8mb4"
+   "$(brew --prefix mysql@8.0)/bin/mysql" -u root -p link < resources/database/link.sql
+   "$(brew --prefix mysql@8.0)/bin/mysql" -u root -p link < resources/database/link-data.sql
+   ```
+
+3. 编辑 `$(brew --prefix)/etc/redis.conf`，将 `# requirepass foobared` 改为 `requirepass 123456`，然后启动 Redis 和 RabbitMQ：
+
+   ```sh
+   brew services start redis
+   brew services start rabbitmq
+   ```
+
+   如果 Redis 原本已经在运行，并且刚修改了密码配置，额外执行一次 `brew services restart redis` 让配置生效。
+
+4. **打包一次后端**。如果仓库已有 `aggregation/target/shortlink-aggregation.jar`，且后端源码与该 JAR 对应，可以跳过。从旧版 JAR 切换到当前 RabbitMQ 代码时必须重新打包。当前 Lombok 版本需要 JDK 17；仓库的 `mvnw` 缺少配套文件，因此使用系统的 `mvn`：
+
+   ```sh
+   export JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"
+   mvn -pl aggregation -am package -DskipTests
+   ```
+
+5. 如果要运行前端，安装一次前端依赖：
+
+   ```sh
+   cd console-vue
+   npm ci
+   cd ..
+   ```
+
+完成后按下一节启动。**以后只有后端代码或构建配置变化、或者 JAR 不存在时，才重新执行第 4 步的打包命令。**普通的停止、重启、重新打开终端都不用打包。
+
+如果使用的是**旧版已初始化**的 `link` 数据库，首次启用 RabbitMQ 前先检查是否有去重表：
+
+```sh
+"$(brew --prefix mysql@8.0)/bin/mysql" -u root -p -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='link' AND table_name='t_link_stats_event_dedup'"
+```
+
+输出 `0` 才执行一次下面的迁移；输出 `1` 就跳过。首次导入当前 `link.sql` 的数据库已包含此表。
+
+```sh
+"$(brew --prefix mysql@8.0)/bin/mysql" -u root -p link < resources/database/migrations/001-link-stats-event-dedup.sql
+```
+
+### 以后每次运行
+
+1. 确保 MySQL、Redis 和 RabbitMQ 正在运行。如果已经启动，`brew services start` 会提示 `already started`，可以直接继续：
 
    ```sh
    brew services start mysql@8.0
@@ -55,70 +112,32 @@ URL。短链接通常只包含几个字符，而原始的长 URL 可能会非常
    brew services start rabbitmq
    ```
 
-   已有 `link` 数据库、且是第一次运行 RabbitMQ 版时，从项目根目录执行一次去重表迁移。首次导入新版 `link.sql` 的数据库已经包含这张表。
-
-   ```sh
-   "$(brew --prefix mysql@8.0)/bin/mysql" -h 127.0.0.1 -u root -p link < resources/database/migrations/001-link-stats-event-dedup.sql
-   ```
-
-2. 在一个终端启动后端。首次打包、修改后端代码或没有 JAR 时，先执行下方的打包命令。
+2. 在一个终端启动后端（默认使用 RabbitMQ 处理统计消息）。如果以前执行过 `export SHORT_LINK_STATS_TRANSPORT=redis`，先执行 `unset SHORT_LINK_STATS_TRANSPORT`：
 
    ```sh
    "$(brew --prefix openjdk@17)/bin/java" -jar aggregation/target/shortlink-aggregation.jar --spring.profiles.active=local
    ```
 
-   等待日志显示 `Started AggregationServiceApplication`。后端监听 `http://127.0.0.1:8003`，本地生成的短链使用这个地址。
+   等待日志出现 `Started AggregationServiceApplication`。后端地址是 `http://127.0.0.1:8003`；可访问 `http://127.0.0.1:8003/actuator/health` 检查状态。保持这个终端运行。
 
-3. 在另一个终端启动前端。
+3. 如果要运行前端，在**另一个终端**执行：
 
    ```sh
    cd console-vue
    npm run dev
    ```
 
-   打开 Vite 输出的地址（通常是 `http://localhost:5173`）。前端将 `/api` 请求代理到 `8003`。示例账号为 `admin`，密码为 `admin123456`。
+   打开 Vite 输出的地址（通常是 `http://localhost:5173`）。前端将 `/api` 请求代理到后端。示例账号是 `admin`，密码是 `admin123456`。
 
-### 首次安装和初始化
+### 可选：临时改用 Redis Stream 处理统计消息
 
-1. 在 macOS 上安装并启动本地依赖（已有 MySQL 8、Redis 和 Maven 的话可跳过安装）：
+如果 RabbitMQ 暂时不可用，先停掉正在运行的后端，再用下面的命令启动；恢复 RabbitMQ 时改回上一节的命令。两种模式不需要重新打包。
 
-   ```sh
-   brew install mysql@8.0 redis rabbitmq maven openjdk@17
-   brew services start mysql@8.0
-   export PATH="$(brew --prefix mysql@8.0)/bin:$PATH"
-   ```
+```sh
+SHORT_LINK_STATS_TRANSPORT=redis "$(brew --prefix openjdk@17)/bin/java" -jar aggregation/target/shortlink-aggregation.jar --spring.profiles.active=local
+```
 
-   Homebrew 首次安装 MySQL 时，root 默认没有密码。先执行 `mysql -u root`，在 MySQL 提示符内运行 `ALTER USER 'root'@'localhost' IDENTIFIED BY 'root';`，然后 `exit`。如果已有 MySQL 实例，确保本地开发账号和下方配置一致。
-
-   回到仓库根目录，创建数据库并导入表结构和示例账号：
-
-   ```sh
-   mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS link CHARACTER SET utf8mb4"
-   mysql -u root -p link < resources/database/link.sql
-   mysql -u root -p link < resources/database/link-data.sql
-   ```
-
-   Redis 需要设置与项目一致的密码。在 `/opt/homebrew/etc/redis.conf` 中将 `# requirepass foobared` 改为 `requirepass 123456`，然后启动：
-
-   ```sh
-   brew services start redis
-   ```
-
-2. 在项目根目录编译并打包聚合服务。当前的 Lombok 版本需要用 JDK 17 编译。仓库的 `mvnw` 缺少配套文件，使用系统安装的 `mvn`。
-
-   ```sh
-   export JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"
-   mvn -pl aggregation -am package -DskipTests
-   ```
-
-   本地配置关闭 Nacos 服务发现。MySQL 为 `root/root`，Redis 密码为 `123456`，这些是本机开发配置。
-
-3. 从项目根目录安装前端依赖，之后按「日常启动」运行前后端。
-
-   ```sh
-   cd console-vue
-   npm ci
-   ```
+本地配置关闭了 Nacos 服务发现。MySQL 使用 `root/root`，Redis 密码为 `123456`，Homebrew RabbitMQ 使用本机默认账号 `guest/guest`；这些是本地开发配置。
 
 ### 停止服务与检查端口
 
@@ -129,6 +148,8 @@ brew services stop mysql@8.0
 brew services stop redis
 brew services stop rabbitmq
 ```
+
+这些服务也可以保持运行，下次无需重新启动。
 
 如果后端提示 `Port 8003 was already in use`，用 `lsof -nP -iTCP:8003 -sTCP:LISTEN` 查看监听进程。已有本项目的后端在运行时，可以直接使用它，或者先停掉旧实例再启动。
 
@@ -146,7 +167,7 @@ Compose 的管理界面是 `http://127.0.0.1:15672`。`RABBITMQ_HOST` 和 `RABBI
 
 默认使用 RabbitMQ。处理中等待发布确认的预算默认是 250 毫秒，发布异常会记日志并继续跳转。消费失败消息最多进行 3 次显式延迟重试，随后进入 `shortlink.stats.dlq`。人工补发要保留原始 `eventId`。第一版没有 Outbox，发布失败或进程退出时未送出的统计事件可能丢失。
 
-设置 `SHORT_LINK_STATS_TRANSPORT=redis` 并重启可以切回 Redis Stream。切换前先暂停旧路径的流量并核对旧队列里的消息。两条路径不会自动互相补发，Redis 中残留的旧消息也不能直接当作待消费消息重放。
+启动命令中设置 `SHORT_LINK_STATS_TRANSPORT=redis` 使用 Redis Stream；不设置时使用 RabbitMQ。切换前先暂停旧路径的流量并核对旧队列里的消息。两条路径不会自动互相补发，Redis 中残留的旧消息也不能直接当作待消费消息重放。
 
 ## 官方文档
 
