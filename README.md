@@ -1,45 +1,74 @@
-[![build status](https://github.com/opengoofy/hippo4j/actions/workflows/ci.yml/badge.svg?event=push)](https://github.com/opengoofy/hippo4j)
-[![codecov](https://codecov.io/gh/opengoofy/hippo4j/branch/develop/graph/badge.svg?token=WBUVJN107I)](https://codecov.io/gh/opengoofy/hippo4j)
-![maven](https://img.shields.io/maven-central/v/com.alibaba.otter/canal.svg)
-[![license](https://img.shields.io/badge/license-Apache--2.0-green.svg)](http://www.apache.org/licenses/LICENSE-2.0)
-![](https://img.shields.io/github/contributors/opengoofy/hippo4j)
-[![percentage of issues still open](http://isitmaintained.com/badge/open/opengoofy/hippo4j.svg)](http://isitmaintained.com/project/opengoofy/hippo4j "percentage of issues still open")
+# Shortlink 二次开发
 
-![GitHub last commit (branch)](https://img.shields.io/github/last-commit/opengoofy/hippo4j/develop?color=orange)
+## 项目介绍
 
-## 简介
+这是基于 [nageoffer/shortlink](https://github.com/nageoffer/shortlink) 二次开发的、面向高并发场景的短链接系统，重点改造访问统计消息链路，并建立可重复的性能测试基线。
 
-![](https://oss.open8gu.com/image-20231115133642504.png)
+## 原项目与改造目标
 
-短链接（Short Link）是指将一个原始的长 URL（Uniform Resource Locator）通过特定的算法或服务转化为一个更短、易于记忆的
-URL。短链接通常只包含几个字符，而原始的长 URL 可能会非常长。
+原项目提供短链创建与跳转、管理控制台、访问统计，以及基于 Redis 和 MySQL 的存储能力。本仓库沿用这些业务功能，重点解决访问统计消息的确认、失败恢复和性能可观测性问题；后续将对缓存、线程池、RabbitMQ 消费和 MySQL 路径逐项优化，用相同测试场景比较效果。
 
-短链接的原理非常简单，通过一个原始链接生成个相对短的链接，然后通过访问短链接跳转到原始链接。
+## 核心改造内容
 
-> 📢 新项目
->
-> [Ragent AI（点击跳转）](https://nageoffer.com/ragent) —— 企业级 Agentic RAG 项目，拿个 offer 社群在 AI 领域的首个开源作品。架构设计、代码实现保持一贯的高标准，适合写进校招/社招简历。毕竟现在哪家公司不关注 AI？
+| 内容 | 当前状态 |
+| --- | --- |
+| RabbitMQ 消息链路 | **已实现，默认启用。**访问统计消息经交换机进入队列；发布端等待 RabbitMQ 确认，消费端在处理成功后确认消息，并提供重试、死信和事件去重。发布失败仍会继续跳转，第一版不保证统计事件零丢失。 |
+| Redis Stream 回退 | **已实现。**启动时设置 `SHORT_LINK_STATS_TRANSPORT=redis` 即可切换；两种消息路径不会自动互相补发。 |
+| 多级缓存 | **计划中。**目前跳转地址使用 Redis 缓存，未引入 Caffeine；后续计划增加应用内一级缓存，并验证一致性与失效行为。 |
+| 性能测试与优化 | **基线初测已完成。**已有单热点和 100 条短链混合场景；Caffeine、Java 线程池、RabbitMQ 消费能力和 MySQL 的优化对比尚未开展。 |
 
-如果更细节一些的话，那就是：
+改造设计与后续事项见 [RabbitMQ 设计文档](docs/shortlink-rabbitmq-design.md) 和 [性能测评计划](docs/performance-test-plan.md)。
 
-1. **生成唯一标识符**：当用户输入或提交一个长 URL 时，短链接服务会生成一个唯一的标识符或者短码。
-2. **将标识符与长 URL 关联**：短链接服务将这个唯一标识符与用户提供的长 URL 关联起来，并将其保存在数据库或者其他持久化存储中。
-3. **创建短链接**：将生成的唯一标识符加上短链接服务的域名（例如：http://nurl.ink ）作为前缀，构成一个短链接。
-4. **重定向**：当用户访问该短链接时，短链接服务接收到请求后会根据唯一标识符查找关联的长 URL，然后将用户重定向到这个长 URL。
-5. **跟踪统计**：一些短链接服务还会提供访问统计和分析功能，记录访问量、来源、地理位置等信息。
+## 架构设计
 
-短链接经常出现在咱们日常生活中，大家总是能在某些活动节日里收到各种营销短信，里边就会出现短链接。帮助企业在营销活动中，识别用户行为、点击率等关键信息监控。
+**访问跳转链路（当前实现）**：有效短链优先查询 Redis；未命中时检查布隆过滤器和空值缓存，必要时查询 MySQL 并回填 Redis。构建访问统计事件后，等待有界的消息发布结果，再返回 `302`。统计发布异常会记录日志，跳转仍继续。
 
-![](https://oss.open8gu.com/IMG_9858-20231126.jpg)
+```mermaid
+flowchart LR
+    A[用户访问短链] --> B[后端查询 Redis 跳转缓存]
+    B -->|命中| E[构建访问统计事件]
+    B -->|未命中| C[布隆过滤器 / 空值缓存]
+    C -->|可能存在| D[查询 MySQL 并回填 Redis]
+    C -->|确定不存在| N[302 到未找到页面]
+    D -->|有效短链| E
+    D -->|无有效短链| N
+    E --> P[发布统计消息，最多等待 250 ms]
+    P --> R[302 到原始网址]
+```
 
-主要作用包括但不限于以下几个方面：
+**统计消息链路（默认 RabbitMQ）**：生产者和消费者代码目前都运行在同一个后端进程中；交换机和队列位于独立的 RabbitMQ 服务中。发布确认表示 RabbitMQ 接收了消息，不表示数据库统计已经完成。
 
-- **提升用户体验**：用户更容易记忆和分享短链接，增强了用户的体验。
-- **节省空间**：短链接相对于长 URL 更短，可以节省字符空间，特别是在一些限制字符数的场合，如微博、短信等。
-- **美化**：短链接通常更美观、简洁，不会包含一大串字符。
-- **统计和分析**：可以追踪短链接的访问情况，了解用户的行为和喜好。
+```mermaid
+flowchart LR
+    H[后端 HTTP 请求线程] --> P[后端统计生产者 / 4 个发布线程]
+    P --> X[RabbitMQ 交换机 shortlink.stats.exchange]
+    X --> Q[RabbitMQ 主队列 shortlink.stats.queue]
+    Q --> C[后端统计消费者 / 并发 2]
+    C --> M[(MySQL 统计表)]
+    C -->|临时失败| T[重试队列]
+    C -->|超过重试次数| F[死信队列]
+```
 
-## 本地开发启动
+需要回退时，将统计消息传输方式切换为 Redis Stream；具体命令见下方「本地部署」。**缓存架构目前是 Redis → 必要时 MySQL 回源**；计划中的 Caffeine 一级缓存尚未接入，不能把它计入当前测试结果。
+
+## 性能测试
+
+本机初测使用 JDK 17 聚合服务、MySQL、Redis、RabbitMQ 和 k6，全部运行在同一台开发机。测试时临时关闭全局限流与逐条 SQL 日志；每个主要条件只运行一次，结果用于发现问题，不代表生产环境容量。
+
+- **场景**：重复访问同一条有效短链；或访问 100 条有效短链，其中前 20 条承接 80% 的请求。
+- **指标**：目标/实际 RPS、正确的 `302` 与 `Location`、p95/p99 跳转延迟、k6 丢弃迭代数、RabbitMQ 待消费消息与清空时间、MySQL 统计事件增量。
+- **脚本**：[单热点 k6](performance/redirect-baseline.js)、[混合 k6](docs/redirect-mixed-baseline.js)、[运行与采样工具](docs/run-redirect-baseline.py)、[100 条测试短链](docs/performance-shortlinks.json)。
+
+| 场景 | 目标 RPS / 时长 | 正确跳转 | p95 / p99（毫秒） | 待消费峰值 | 最终统计落库 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 单热点 | 10 / 1 分钟 | 600 / 600 | 15.2 / 31.1 | 0 | 600 |
+| 100 条混合 | 10 / 1 分钟 | 601 / 601 | 14.3 / 86.3 | 0 | 601 |
+| 单热点 | 20 / 30 秒 | 601 / 601 | 12.8 / 22.0 | 127 | 601 |
+| 100 条混合 | 20 / 30 秒 | 600 / 600 | 30.3 / 229.9 | 123 | **591** |
+
+10 RPS 的两种场景在本轮均正确跳转、全部落库且没有待消费积压。20 RPS 两种场景都出现消费积压；混合场景这轮还出现 9 条统计缺失。HTTP 全部正确跳转，因此不能只凭 `302` 成功率判断统计链路健康。初测报告及原始数据位于本机 `docs/performance-results/`；该目录目前被 `.gitignore` 忽略。后续应补齐发布和消费耗时指标，在相同条件下重复测试，再进行优化前后对比。
+
+## 本地部署
 
 本项目在 macOS 上用聚合模式运行，默认使用 MySQL、Redis 和 RabbitMQ。所有命令都从仓库根目录执行，除非步骤明确要求进入其他目录。需要 JDK 17、Maven、Node.js 和 npm。
 
@@ -169,64 +198,9 @@ Compose 的管理界面是 `http://127.0.0.1:15672`。`RABBITMQ_HOST` 和 `RABBI
 
 启动命令中设置 `SHORT_LINK_STATS_TRANSPORT=redis` 使用 Redis Stream；不设置时使用 RabbitMQ。切换前先暂停旧路径的流量并核对旧队列里的消息。两条路径不会自动互相补发，Redis 中残留的旧消息也不能直接当作待消费消息重放。
 
-## 官方文档
 
-- 什么是 SaaS 短链接系统：[https://nageoffer.com/shortlink](https://nageoffer.com/shortlink)
-- 🔥SaaS 短链接视频教程：[https://nageoffer.com/shortlink/video](https://nageoffer.com/shortlink/video)
+## 原项目致谢
 
----
+本项目基于 [nageoffer/shortlink 原仓库](https://github.com/nageoffer/shortlink) 二次开发。感谢原项目提供短链业务实现、前端控制台和项目文档；原项目介绍与教程见 [官方文档](https://nageoffer.com/shortlink/) 和 [视频教程](https://nageoffer.com/shortlink/video/)。
 
-在线体验地址：[SaaS短链接演示环境](http://shortlink.nageoffer.com)
-
-受限于网络安全规则，短链接跳转的目标网址仅支持 [拿个offer](https://nageoffer.com)、[知乎](https://zhihu.com)、[掘金](https://juejin.cn)、[博客园](https://cnblogs.com) 域名下所属链接。
-
----
-
-## 技术架构
-
-在系统设计中，采用最新 JDK17 + SpringBoot3&SpringCloud 微服务架构，构建高并发、大数据量下仍然能提供高效可靠的短链接生成服务。
-
-通过学习短链接项目，不仅能了解其运作机制，还能接触最新技术体系带来的新特性，从而拓展技术视野并提升自身技术水平。
-
-![](https://oss.open8gu.com/image-20231026132606180.png)
-
-## 加群沟通
-
-开源不易，右上角点个 Star 鼓励一下吧！
-
-如果大家想要实时关注 SaaS 短链接更新的文章以及分享的干货的话，可以关注我的公众号：`马丁玩编程`。
-
-使用过程中有任何问题，或者对项目有什么建议，添加好友备注：`link`，领取项目学习资料，和 `4000+` 志同道合的朋友交流讨论。
-
-![](https://oss.open8gu.com/martin-tryoffer.png)
-
-## 项目质量怎么样？
-
-短链接项目采用 SaaS 方式开发。"SaaS"代表“软件即服务”（Software as a Service），与传统的软件模型不同，SaaS
-不需要用户在本地安装和维护软件，而是通过互联网直接访问在线应用程序。
-
-既然是 SaaS 系统，那势必会带来 N 多个问题。在我看来，问题即项目亮点。一起来看下：
-
-1. **海量并发**：可能会面对大量用户同时访问的情况，尤其在高峰期，这会对系统的性能和响应速度提出很高的要求。
-2. **海量存储**：可能需要存储大量的用户数据，包括数据库、缓存等，需要足够的存储空间和高效的存储管理方案。
-3. **多租户场景**：通常支持多个租户共享同一套系统，需要保证租户间的数据隔离、安全性和性能。
-4. **数据安全性**：需要保证用户数据的安全性和隐私，防止未经授权的访问和数据泄露。
-5. **扩展性&可伸缩性**：需要具备良好的扩展性，以应对用户数量和业务规模的增长。
-
-项目实现过程中会充分考虑以上问题，最终实现高可用、可扩展、支持海并发以及存储的 SaaS 短链接系统。另外，会额外交付精美前端控制台页面，学生可用于校招、毕设等场景。
-
-可谓是出门面试，必备好项目！
-
-## 如何学习？
-
-我个人是偏向于通过文档进行学习，在写 12306 铁路购票系统的时候，写了大量的源码、设计以及从零到一的文档。最终呈现给用户的就是，内容接近`130`篇，文字`20万`的 12306 文档库。
-
-但是部分用户在学习过程中，更希望能够通过项目视频学习搭配文档的形式学习。大家都知道，咱们这里只要建议合理都会支持。所以我在开始写 SaaS 短链接项目时，结合大家的建议和想法，最终呈现给大家下面的成果。
-
-视频大概在 80 小节上下，课程总时长在 20-30 小时左右。跟着视频目录看下去，绝对能从零到一复刻出支持海量并发、海量存储的 SaaS 短链接系统。
-
-> 如果要问，那就是项目代码是我从零到一录视频时写的。
-
-短链接视频学习地址：[手摸手视频学习SaaS短链接项目](https://nageoffer.com/shortlink/video/)
-
-![](https://oss.open8gu.com/image-20231122173916783.png)
+本仓库保留原项目的 [Apache License 2.0](LICENSE)，使用和再分发请遵循其中条款。
