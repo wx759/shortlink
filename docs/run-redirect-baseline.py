@@ -9,12 +9,13 @@ import threading
 import time
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "docs" / "performance-results"
-RABBIT_API = "http://127.0.0.1:15672/api/queues/%2F"
+RABBIT_API = "http://127.0.0.1:15672/api/queues/" + quote(os.getenv("PERF_RABBIT_VHOST", "/"), safe="")
 
 
 def queue_snapshot():
@@ -65,9 +66,10 @@ def metric(summary, name, field):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("workload", choices=("hot", "mixed"))
+    parser.add_argument("workload", choices=("hot", "mixed", "unique"))
     parser.add_argument("rate", type=int)
     parser.add_argument("--duration", default="2m")
+    parser.add_argument("--k6-config", type=Path, help="optional k6 configuration (for example, local host routing)")
     args = parser.parse_args()
     if args.rate < 1:
         parser.error("rate must be positive")
@@ -82,9 +84,13 @@ def main():
     raw_summary = Path(f"{prefix}-k6.json")
     command = ["k6", "run", "--quiet", "--summary-export", str(raw_summary),
                "-e", f"RATE={args.rate}", "-e", f"DURATION={args.duration}"]
+    if args.k6_config:
+        command += ["--config", str(args.k6_config)]
     if args.workload == "hot":
         command += ["-e", f"SHORT_URL={link['shortUrl']}",
                     "-e", f"EXPECTED_LOCATION={link['expectedLocation']}"]
+    elif args.workload == "unique":
+        command += ["-e", "UNIQUE_ONCE=true"]
     command.append(str(script))
 
     before = saved_events()
@@ -154,7 +160,8 @@ def main():
     Path(f"{prefix}-report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
     if (run.returncode or report["rabbit_sample_errors"] or drained_seconds is None
-            or report["rabbit_dead_peak"] or not report["events_match_requests"]):
+            or report["rabbit_dead_peak"] or not report["events_match_requests"]
+            or (args.workload == "unique" and report["requests"] != len(fixture["links"]))):
         raise SystemExit(1)
 
 

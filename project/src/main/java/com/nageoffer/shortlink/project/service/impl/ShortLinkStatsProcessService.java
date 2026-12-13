@@ -30,7 +30,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Map;
 
-import static com.nageoffer.shortlink.project.common.constant.RedisKeyConstant.LOCK_GID_UPDATE_KEY;
+import static com.nageoffer.shortlink.project.common.constant.RedisKeyConstant.LOCK_SHORT_LINK_RW_KEY;
 import static com.nageoffer.shortlink.project.common.constant.ShortLinkConstant.AMAP_REMOTE_URL;
 
 @Slf4j
@@ -50,7 +50,7 @@ public class ShortLinkStatsProcessService {
     public boolean save(ShortLinkStatsRecordDTO statsRecord) {
         Location location = resolveLocation(statsRecord);
         RLock lock = redissonClient.getReadWriteLock(
-                String.format(LOCK_GID_UPDATE_KEY, statsRecord.getFullShortUrl())).readLock();
+                String.format(LOCK_SHORT_LINK_RW_KEY, statsRecord.getFullShortUrl())).readLock();
         lock.lock();
         try {
             return writer.save(statsRecord, location);

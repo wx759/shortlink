@@ -11,7 +11,7 @@
 
 当前 `performance/redirect-smoke.js` 适合功能冒烟；`performance/redirect-baseline.js` 用固定到达速率测基线。两者均不跟随 302 到目标网站。文中的 RPS 是每秒开始的请求数，不是虚拟用户数。
 
-已有 100 条独立测试短链，保存在 [`performance-shortlinks.json`](performance-shortlinks.json)，其中前 20 条标为热点。它们的目标是带不同编号的本机 HTML 页面；压测只检查 302 与 `Location`，不跟随跳转。当前 k6 基线脚本仍只读取单条 `SHORT_URL`；多短链访问分布需要另写测试脚本。
+已有 100 条独立测试短链，保存在 [`performance-shortlinks.json`](performance-shortlinks.json)，其中前 20 条标为热点。它们的目标是带不同编号的本机 HTML 页面。压测只检查 302 与 `Location`，不跟随跳转。用 [`run-redirect-baseline.py`](run-redirect-baseline.py) 选择 `hot` 或 `mixed`，分别执行单热点和 100 条短链的混合场景。
 
 **现有全局限流会干扰容量测量。** `short-link.flow-limit.enable=true`，匿名请求共用 `other` 计数键，每秒最多 20 次；过滤器覆盖 `/*`，超过限制时返回的限流响应可能仍是 HTTP 200。10 RPS 可用于当前配置下的初步验证；20 RPS 要留出其他请求的余量；30 RPS 及以上不能直接解释为缓存、线程池或数据库的容量。做 10 → 200 RPS 容量阶梯时，须在独立压测环境用启动参数 `--short-link.flow-limit.enable=false` 关闭这项业务限流，并在所有对比版本保持一致；另保留限流开启的功能测试。当前业务代码无需修改。
 

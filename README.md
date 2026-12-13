@@ -14,18 +14,20 @@
 | --- | --- |
 | RabbitMQ 消息链路 | **已实现，默认启用。**访问统计消息经交换机进入队列；发布端等待 RabbitMQ 确认，消费端在处理成功后确认消息，并提供重试、死信和事件去重。发布失败仍会继续跳转，第一版不保证统计事件零丢失。 |
 | Redis Stream 回退 | **已实现。**启动时设置 `SHORT_LINK_STATS_TRANSPORT=redis` 即可切换；两种消息路径不会自动互相补发。 |
-| 多级缓存 | **计划中。**目前跳转地址使用 Redis 缓存，未引入 Caffeine；后续计划增加应用内一级缓存，并验证一致性与失效行为。 |
-| 性能测试与优化 | **基线初测已完成。**已有单热点和 100 条短链混合场景；Caffeine、Java 线程池、RabbitMQ 消费能力和 MySQL 的优化对比尚未开展。 |
+| 多级缓存 | **已接入。**有效短链的跳转地址使用 Caffeine 一级缓存、Redis 二级缓存，必要时查询 MySQL。 |
+| 性能测试与优化 | **已完成 Redis 基线和 Caffeine 本机对照。**覆盖单热点和 100 条短链混合场景。Java 线程池、RabbitMQ 消费能力和 MySQL 优化仍待比较。 |
 
 改造设计与后续事项见 [RabbitMQ 设计文档](docs/shortlink-rabbitmq-design.md) 和 [性能测评计划](docs/performance-test-plan.md)。
 
 ## 架构设计
 
-**访问跳转链路（当前实现）**：有效短链优先查询 Redis；未命中时检查布隆过滤器和空值缓存，必要时查询 MySQL 并回填 Redis。构建访问统计事件后，等待有界的消息发布结果，再返回 `302`。统计发布异常会记录日志，跳转仍继续。
+跳转先查 Caffeine，再查 Redis。两级都未命中时检查布隆过滤器和空值缓存，必要时查询 MySQL 并回填缓存。查到有效地址后，应用照常尝试发布访问统计，再返回 `302`。
 
 ```mermaid
 flowchart LR
-    A[用户访问短链] --> B[后端查询 Redis 跳转缓存]
+    A[用户访问短链] --> L[Caffeine 本地缓存]
+    L -->|命中| E[构建访问统计事件]
+    L -->|未命中| B[Redis 跳转缓存]
     B -->|命中| E[构建访问统计事件]
     B -->|未命中| C[布隆过滤器 / 空值缓存]
     C -->|可能存在| D[查询 MySQL 并回填 Redis]
@@ -49,11 +51,23 @@ flowchart LR
     C -->|超过重试次数| F[死信队列]
 ```
 
-需要回退时，将统计消息传输方式切换为 Redis Stream；具体命令见下方「本地部署」。**缓存架构目前是 Redis → 必要时 MySQL 回源**；计划中的 Caffeine 一级缓存尚未接入，不能把它计入当前测试结果。
+需要切换统计消息传输方式时，见下方「本地部署」。
+
+Caffeine 默认启用，每个实例最多缓存 10,000 条有效跳转地址，写入后最多保留 5 秒，且受 Redis 键的剩余有效期约束。缓存命中直接使用地址。MySQL 回源、改址、分组迁移和回收站操作使用同一条短链的 Redisson 写锁，统计消费者使用同一把锁的读锁。只改分组或展示属性会保留正向缓存。
+
+影响跳转的变更提交后会清理 Redis 与当前实例的本地缓存。Redis 删除默认尝试两次，仍失败时记录错误与指标，并安排一次延迟补偿。接口返回数据库更新结果。补偿队列在进程内，进程退出或补偿仍失败时需要人工处理。多实例各自维护本地缓存，其他实例靠本地条目到期刷新。
+
+| 启动参数 | 用途 |
+| --- | --- |
+| `--short-link.redirect-cache.local.enabled=false` | 关闭 Caffeine，使用 Redis 基线 |
+| `--short-link.redirect-cache.local.maximum-size=10000` | 设置单实例条数上限 |
+| `--short-link.redirect-cache.local.ttl-seconds=5` | 设置本地条目的最长有效期 |
+| `--short-link.redirect-cache.redis.delete-attempts=2` | 设置提交后同步缓存清理尝试次数 |
+| `--short-link.redirect-cache.redis.retry-delay-ms=5000` | 设置后台补偿延迟 |
 
 ## 性能测试
 
-本机初测使用 JDK 17 聚合服务、MySQL、Redis、RabbitMQ 和 k6，全部运行在同一台开发机。测试时临时关闭全局限流与逐条 SQL 日志；每个主要条件只运行一次，结果用于发现问题，不代表生产环境容量。
+下表是接入 Caffeine 前的 Redis 基线初测。JDK 17 聚合服务、MySQL、Redis、RabbitMQ 和 k6 均运行在同一台开发机。测试时临时关闭全局限流与逐条 SQL 日志；每个主要条件运行一次。
 
 - **场景**：重复访问同一条有效短链；或访问 100 条有效短链，其中前 20 条承接 80% 的请求。
 - **指标**：目标/实际 RPS、正确的 `302` 与 `Location`、p95/p99 跳转延迟、k6 丢弃迭代数、RabbitMQ 待消费消息与清空时间、MySQL 统计事件增量。
@@ -67,6 +81,10 @@ flowchart LR
 | 100 条混合 | 20 / 30 秒 | 600 / 600 | 30.3 / 229.9 | 123 | **591** |
 
 10 RPS 的两种场景在本轮均正确跳转、全部落库且没有待消费积压。20 RPS 两种场景都出现消费积压；混合场景这轮还出现 9 条统计缺失。HTTP 全部正确跳转，因此不能只凭 `302` 成功率判断统计链路健康。初测报告及原始数据位于本机 `docs/performance-results/`；该目录目前被 `.gitignore` 忽略。后续应补齐发布和消费耗时指标，在相同条件下重复测试，再进行优化前后对比。
+
+对比 Caffeine 时，用同一 JAR 分别关闭和开启本地缓存，固定短链数据、请求速率、预热方式和 RabbitMQ 配置。使用 `/actuator/metrics` 下的 `cache.gets`（筛选 `cache:shortlink.redirect.local`）、`shortlink.redirect.redis.lookups`、`shortlink.redirect.mysql.lookups` 和 `shortlink.redirect.lock`，同时比较跳转 p95/p99、RabbitMQ 队列和统计落库数。
+
+实测配置、数据和复现步骤见 [Caffeine 与 Redis 本机对照](docs/caffeine-benchmark-2026-12-13.md)。
 
 ## 本地部署
 
