@@ -28,6 +28,7 @@ import com.nageoffer.shortlink.project.dao.entity.ShortLinkGotoDO;
 import com.nageoffer.shortlink.project.dao.mapper.ShortLinkGotoMapper;
 import com.nageoffer.shortlink.project.dao.mapper.ShortLinkMapper;
 import com.nageoffer.shortlink.project.toolkit.LinkUtil;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics;
 import jakarta.annotation.PreDestroy;
@@ -74,6 +75,8 @@ public class ShortLinkRedirectCache {
     private final Cache<String, LocalEntry> localCache;
     private final long maxTtlNanos;
     private final MeterRegistry registry;
+    private final Counter bloomRejected;
+    private final Counter nullCacheHits;
     private final int deleteAttempts;
     private final long retryDelayMillis;
     private final Semaphore pendingInvalidations = new Semaphore(1024);
@@ -122,6 +125,8 @@ public class ShortLinkRedirectCache {
         this.deleteAttempts = deleteAttempts;
         this.retryDelayMillis = retryDelayMillis;
         registry = registries.getIfAvailable();
+        bloomRejected = registry == null ? null : registry.counter("shortlink.redirect.bloom.rejected");
+        nullCacheHits = registry == null ? null : registry.counter("shortlink.redirect.null-cache.hits");
         if (localCache != null && registry != null) {
             CaffeineCacheMetrics.monitor(registry, localCache, "shortlink.redirect.local");
         }
@@ -297,10 +302,14 @@ public class ShortLinkRedirectCache {
         }
         boolean contains = shortUriCreateCachePenetrationBloomFilter.contains(fullShortUrl);
         if (!contains) {
+            if (bloomRejected != null) {
+                bloomRejected.increment();
+            }
             return null;
         }
         String gotoIsNullShortLink = stringRedisTemplate.opsForValue().get(String.format(GOTO_IS_NULL_SHORT_LINK_KEY, fullShortUrl));
         if (StrUtil.isNotBlank(gotoIsNullShortLink)) {
+            recordNullCacheHit();
             return null;
         }
         return withWriteLock(fullShortUrl, "refill", () -> {
@@ -310,6 +319,7 @@ public class ShortLinkRedirectCache {
             }
             String cachedAbsent = stringRedisTemplate.opsForValue().get(String.format(GOTO_IS_NULL_SHORT_LINK_KEY, fullShortUrl));
             if (StrUtil.isNotBlank(cachedAbsent)) {
+                recordNullCacheHit();
                 return null;
             }
             if (registry != null) {
@@ -337,6 +347,12 @@ public class ShortLinkRedirectCache {
             cacheLocally(fullShortUrl, shortLinkDO.getOriginUrl(), ttlMillis, started);
             return shortLinkDO.getOriginUrl();
         });
+    }
+
+    private void recordNullCacheHit() {
+        if (nullCacheHits != null) {
+            nullCacheHits.increment();
+        }
     }
 
     private record LocalEntry(String url, long expiresAtNanos) {
