@@ -48,6 +48,7 @@ short-link:
       max-retries: 3
       forward-budget-ms: 3000
     locale:
+      mode: ${SHORT_LINK_STATS_LOCALE_MODE:amap}
       timeout-ms: 1000
       amap-key: 824c511f0997586ea016f979fdb23087
   goto-domain:

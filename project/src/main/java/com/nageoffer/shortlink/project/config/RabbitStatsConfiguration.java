@@ -17,11 +17,15 @@
 
 package com.nageoffer.shortlink.project.config;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
+import io.micrometer.core.instrument.binder.jvm.ExecutorServiceMetrics;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -65,8 +69,12 @@ public class RabbitStatsConfiguration {
 
     @Bean(destroyMethod = "shutdownNow")
     public ExecutorService statsPublishExecutor(
-            @Value("${short-link.stats.rabbitmq.publish-workers:4}") int workers) {
-        return new ThreadPoolExecutor(workers, workers, 0, TimeUnit.MILLISECONDS,
+            @Value("${short-link.stats.rabbitmq.publish-workers:4}") int workers,
+            ObjectProvider<MeterRegistry> registries) {
+        ThreadPoolExecutor executor = new ThreadPoolExecutor(workers, workers, 0, TimeUnit.MILLISECONDS,
                 new SynchronousQueue<>(), task -> new Thread(task, "stats-rabbit-publisher"));
+        registries.ifAvailable(registry ->
+                new ExecutorServiceMetrics(executor, "stats-publisher", Tags.empty()).bindTo(registry));
+        return executor;
     }
 }

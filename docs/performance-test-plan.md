@@ -43,7 +43,7 @@
 | Redis | 跳转缓存命中 / 未命中、每秒命令数、延迟、内存与淘汰 | 缓存是否按预期工作、有无回源压力 |
 | Java 进程 | CPU、堆、GC 暂停、线程数；发布任务的活跃线程 / 拒绝次数；HTTP 工作线程状态 | 区分应用侧资源瓶颈与缓存 / MQ / DB 瓶颈 |
 
-当前不应假定所有指标已经暴露：先查看现有 Actuator / Prometheus、RabbitMQ 和 MySQL 能拿到什么。尤其 `statsPublishExecutor` 是直接创建的 `ThreadPoolExecutor`，不要假定 Spring Boot 会自动给它暴露池指标。缺少的指标记为“待补采集”，不要用猜测填表。`t_link_stats_event_dedup` 行数差只能在没有其他流量、队列已经清空时，作为本轮成功落库事件数的核对依据；同时检查后端发布失败警告和死信数量。
+聚合服务通过 Actuator 暴露 RabbitMQ 发布线程池与发布计时指标，采集方式见第 6 节。缺少的指标记为“待补采集”。`t_link_stats_event_dedup` 行数差只能在没有其他流量、队列已经清空时作为本轮落库数的核对依据。
 
 ## 4. 针对每项优化的专项对比
 
@@ -65,6 +65,91 @@
 5. **判定结果**：同一 RPS、同一数据集下比较正确率和 p95 / p99；再比较能持续维持且不丢请求、不持续积压的最高档位。任一轮有错误、发布失败、死信增长或队列不能清空，不能仅凭更低的 HTTP 延迟宣称优化成功。
 
 建议每轮保留一行记录：`版本 | 场景 | 目标/实际 RPS | 请求数 | 正确率 | p50/p95/p99 | dropped | 主/重试/死信队列峰值 | 清空秒数 | 落库事件增量 | CPU/GC | 备注`。为避免样本不足导致 p99 不稳定，少量请求只作功能验证，不作为性能结论。
+
+## 6. RabbitMQ 发布链路专项实验
+
+### 正式测试前预热
+
+1. 启动 MySQL、Redis、RabbitMQ 和聚合后端，确认健康检查通过。正式实验统一使用固定地区模式，避免高德 API 的网络波动。前后对照保持相同设置。未设置环境变量时，应用仍使用高德。
+
+   ```sh
+   SHORT_LINK_STATS_LOCALE_MODE=fixed java -jar aggregation/target/shortlink-aggregation.jar \
+     --spring.profiles.active=local --short-link.flow-limit.enable=false
+   ```
+
+2. 准备一条专用预热短链，和正式测试数据分开。每批至少发起 4 个并发请求。建议用 8 个 k6 VU 短时突发，也可以用下列命令并发启动 8 个请求。把地址替换为实际的预热短链。
+
+   ```sh
+   WARMUP_URL='http://127.0.0.1:8003/替换成预热短码'
+   for i in 1 2 3 4 5 6 7 8; do
+     curl -fsS -o /dev/null "$WARMUP_URL" &
+   done
+   wait
+   ```
+
+3. 查询 `executor.pool.size`，确认 `stats-publisher` 已创建 4 个线程。若未达到 4，重复短时并发，再查询实际值。等待时间无法验证线程是否创建。
+4. 停止预热，等 RabbitMQ 主队列、重试队列和死信队列的 `messages_ready` 与 `messages_unacknowledged` 都为 0。若死信队列已有消息，先保存并排查，待独立测试队列清空后再开跑。
+5. 等系统稳定，如 `executor.active` 回到空闲、队列保持清空。记录正式开跑前的累计计数、Timer 的 `COUNT` 和 `TOTAL_TIME`，以及 MySQL 统计表行数。正式结果取本轮起止差值。预热请求和落库单独计数。
+
+### 实验安排
+
+先在预热后以固定 **10 RPS** 跑 3 次，再以固定 **20 RPS** 跑 3 次。同一场景统一时长、短链集合、缓存初始状态、应用配置和预热流程。下面以混合场景、每次 2 分钟为例，每次运行前按上述步骤检查：
+
+```sh
+python3 docs/run-redirect-baseline.py mixed 10 --duration 2m
+python3 docs/run-redirect-baseline.py mixed 20 --duration 2m
+```
+
+每轮各记录两次快照：开始前和停发并清空队列后。运行中另外采样发布线程池和队列，避免只看到结束时的空闲状态。
+
+| 指标 | 用途 |
+| --- | --- |
+| HTTP p95 / p99、正确的 302 和 Location | 跳转响应时间与正确性 |
+| `executor.active`、`executor.pool.size` | 运行中忙碌的发布线程数、实际线程池大小 |
+| `executor.completed` | 已结束的发布任务数，含任务内部失败，取增量 |
+| `executor.queued`、`executor.queue.remaining` | 当前使用 `SynchronousQueue`，两项通常为 0 |
+| `shortlink.stats.publish.rejected` | 线程池拒绝次数，取增量 |
+| `shortlink.stats.publish.total`、`shortlink.stats.publish.submit`、`shortlink.stats.publish.executor.wait` | 单次调用总耗时、提交动作耗时、提交到工作线程开始的耗时 |
+| `shortlink.stats.publish.send`、`shortlink.stats.publish.confirm.wait` | 每次发送和等待确认的耗时，重试分别计量 |
+| RabbitMQ `messages_ready`、`messages_unacknowledged` | 等待消费和已投递但尚未收到消费者 ACK 的消息数 |
+| MySQL 最终落库增量 | 在队列清空后核对统计是否完整 |
+
+### 查询发布指标
+
+以下命令针对本地聚合服务。Actuator 查询时，线程池用 `name:stats-publisher`，业务指标用 `routingKey:shortlink.stats`。另外两个标签值 `shortlink.stats.retry` 和 `shortlink.stats.dead` 用来单独观察转发。
+
+```sh
+base='http://127.0.0.1:8003/actuator/metrics'
+curl -fsS --get "$base/executor.pool.size" --data-urlencode 'tag=name:stats-publisher'
+curl -fsS --get "$base/shortlink.stats.publish.rejected" --data-urlencode 'tag=routingKey:shortlink.stats'
+curl -fsS --get "$base/shortlink.stats.publish.confirm.wait" --data-urlencode 'tag=routingKey:shortlink.stats'
+```
+
+同样的方式可以替换为表中的任一指标名。发布 Counter 使用 `shortlink.stats.publish.` 前缀，各后缀含义如下：
+
+| 后缀 | 含义 |
+| --- | --- |
+| `submitted` / `rejected` | 发布任务被接受 / 被线程池拒绝 |
+| `attempts` | 工作线程实际开始的发布尝试，含重试 |
+| `confirm.ack` / `confirm.nack` | 工作线程实际观察到的 Broker ACK / NACK |
+| `confirm.timeout` / `confirm.error` | 单次确认等待超时 / 确认异常（含框架生成的否定确认） |
+| `caller.timeout` | 调用方等完整发布任务超时，实际发布结果未知 |
+| `success` / `failure` | 发布方法最终成功返回 / 失败结束，每次调用计一次 |
+
+Timer 在 Actuator 中以秒报告累计 `TOTAL_TIME`。用 `ΔTOTAL_TIME / ΔCOUNT` 计算本轮平均；累计 `MAX` 不能直接用前后相减。若需要发布各阶段的 p95 / p99，可在两组运行中都启用相同的 Prometheus Timer 直方图配置，通过 `/actuator/prometheus` 采集。`executor.wait` 与 `submit` 的时间区间可能重叠，发布失败与取消时工作线程也可能尚未结束。因此用各指标的实测值分析，避免把 Timer 简单相加。Broker ACK 确认发布阶段，消费者 ACK 与 MySQL 最终落库需要分别核对。调用方取消发布任务后，RabbitMQ 仍有可能已收到消息。
+
+### 打包后运行发布自检
+
+仓库当前未配置 JUnit。使用 JDK 17 打包聚合服务后，从仓库根目录运行以下检查。它覆盖发布重试、线程池拒绝、两种超时的计数和固定地区分支，使用模拟的 RabbitMQ 发送结果。
+
+```sh
+mvn -pl aggregation -am package
+check_libs=$(mktemp -d)
+app_jar="$PWD/aggregation/target/shortlink-aggregation.jar"
+(cd "$check_libs" && jar xf "$app_jar" BOOT-INF/lib)
+java -cp "project/target/test-classes:project/target/classes:$check_libs/BOOT-INF/lib/*" \
+  com.nageoffer.shortlink.project.mq.producer.RabbitStatsMonitoringChecks
+```
 
 ## 参考资料
 

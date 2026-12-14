@@ -38,8 +38,13 @@ import static com.nageoffer.shortlink.project.common.constant.ShortLinkConstant.
 @RequiredArgsConstructor
 public class ShortLinkStatsProcessService {
 
+    private static final Location FIXED_LOCATION = new Location("测试省份", "测试城市", "TEST");
+
     private final ShortLinkStatsWriter writer;
     private final RedissonClient redissonClient;
+
+    @Value("${short-link.stats.locale.mode:amap}")
+    private String localeMode;
 
     @Value("${short-link.stats.locale.amap-key}")
     private String amapKey;
@@ -60,6 +65,9 @@ public class ShortLinkStatsProcessService {
     }
 
     private Location resolveLocation(ShortLinkStatsRecordDTO statsRecord) {
+        if ("fixed".equals(localeMode)) {
+            return FIXED_LOCATION;
+        }
         try {
             String response = HttpUtil.get(AMAP_REMOTE_URL,
                     Map.of("key", amapKey, "ip", statsRecord.getRemoteAddr()), localeTimeoutMs);
