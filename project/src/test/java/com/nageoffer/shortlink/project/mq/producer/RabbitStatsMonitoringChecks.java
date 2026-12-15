@@ -17,21 +17,27 @@
 
 package com.nageoffer.shortlink.project.mq.producer;
 
+import com.alibaba.fastjson2.JSON;
 import com.nageoffer.shortlink.project.config.RabbitStatsConfiguration;
 import com.nageoffer.shortlink.project.dto.biz.ShortLinkStatsRecordDTO;
 import com.nageoffer.shortlink.project.service.impl.ShortLinkStatsProcessService;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageBuilder;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -49,9 +55,52 @@ public class RabbitStatsMonitoringChecks {
         retryCountsEachAttempt();
         brokerNackAndFrameworkFailureAreDistinct();
         saturatedPoolRejectsWithoutStartingTask();
+        queuedCancellationConsumesCapacityUntilDequeued();
         callerTimeoutCancelsWorkerWithoutCreatingNack();
+        tracesStartedTaskThatExpiresBeforeItsFirstSend();
         fixedLocationBypassesLookup();
         System.out.println("PASS: publish timers, retries, ACK/NACK, rejection, caller timeout, executor metrics, fixed locale");
+    }
+
+    private static void tracesStartedTaskThatExpiresBeforeItsFirstSend() throws Exception {
+        Path directory = Files.createTempDirectory("shortlink-publish-trace");
+        Path trace = directory.resolve("trace.jsonl");
+        ExecutorService executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new LinkedBlockingQueue<>()) {
+            @Override
+            public void execute(Runnable task) {
+                // Start the submitted task deterministically before the caller waits on its Future.
+                task.run();
+            }
+        };
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        try {
+            RabbitStatsPublisher publisher = publisher(executor, registry, ignored -> {
+                throw new AssertionError("A task without remaining budget must not send");
+            });
+            publisher.configureTrace(trace.toString());
+            try {
+                Message event = MessageBuilder.withBody(new byte[0]).setMessageId("expired-before-send").build();
+                expectFailure(() -> publisher.publish("exchange", NORMAL, event, 2, 0), "未能确认统计消息已入队");
+                expectCounter(registry, NORMAL, "submitted", 1);
+                expectTimer(registry, NORMAL, "executor.wait", 1);
+                expectCounter(registry, NORMAL, "attempts", 0);
+            } finally {
+                publisher.closeTrace();
+            }
+            var records = Files.readAllLines(trace).stream().map(JSON::parseObject).toList();
+            require(records.stream().anyMatch(row -> "TASK_STOPPED_BEFORE_ATTEMPT".equals(row.getString("stage"))
+                            && "expired-before-send".equals(row.getString("eventId"))
+                            && "BUDGET_EXHAUSTED".equals(row.getString("detail"))),
+                    "the trace should identify the event and pre-send deadline");
+            require(records.stream().noneMatch(row -> "SEND_STARTED".equals(row.getString("stage"))),
+                    "the trace should have no send");
+            require(records.get(records.size() - 1).getInteger("dropped") == 0, "the trace should be complete");
+        } finally {
+            executor.shutdownNow();
+            registry.close();
+            Files.deleteIfExists(trace);
+            Files.delete(directory);
+        }
     }
 
     private static void retryCountsEachAttempt() {
@@ -111,7 +160,7 @@ public class RabbitStatsMonitoringChecks {
     private static void saturatedPoolRejectsWithoutStartingTask() throws InterruptedException {
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
         try {
-            ExecutorService executor = new RabbitStatsConfiguration().statsPublishExecutor(4, provider(registry));
+            ExecutorService executor = new RabbitStatsConfiguration().statsPublishExecutor(4, 0, provider(registry));
             CountDownLatch started = new CountDownLatch(4);
             CountDownLatch release = new CountDownLatch(1);
             try {
@@ -149,6 +198,51 @@ public class RabbitStatsMonitoringChecks {
                 executor.shutdownNow();
             }
         } finally {
+            registry.close();
+        }
+    }
+
+    private static void queuedCancellationConsumesCapacityUntilDequeued() throws InterruptedException {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        var configuration = new RabbitStatsConfiguration();
+        ExecutorService executor = configuration.statsPublishExecutor(1, 1, provider(registry));
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        try {
+            try {
+                configuration.statsPublishExecutor(4, -1, provider(registry));
+                throw new AssertionError("Negative queue capacity was accepted");
+            } catch (IllegalArgumentException expected) {
+                // Invalid capacity must fail before creating the executor.
+            }
+            executor.execute(() -> {
+                started.countDown();
+                try {
+                    release.await();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            require(started.await(3, TimeUnit.SECONDS), "test worker must hold the only slot");
+            RabbitStatsPublisher publisher = publisher(executor, registry, ignored -> {
+                throw new AssertionError("Expired queued message was sent");
+            });
+            expectFailure(() -> publisher.publish("exchange", NORMAL, MESSAGE, 2, 250), "统计发布超时，发布结果未知");
+            expectGauge(registry, "executor.queued", 1);
+            expectGauge(registry, "executor.queue.remaining", 0);
+            expectCounter(registry, NORMAL, "caller.timeout", 1);
+            expectCounter(registry, NORMAL, "submitted", 1);
+            expectCounter(registry, NORMAL, "attempts", 0);
+            expectTimer(registry, NORMAL, "executor.wait", 0);
+            expectFailure(() -> publisher.publish("exchange", NORMAL, MESSAGE, 2, 250), "统计发布线程已满");
+            release.countDown();
+            executor.shutdown();
+            require(executor.awaitTermination(3, TimeUnit.SECONDS), "cancelled queued task must be drained");
+            expectGauge(registry, "executor.queued", 0);
+            expectTimer(registry, NORMAL, "send", 0);
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
             registry.close();
         }
     }

@@ -70,6 +70,9 @@ def main():
     parser.add_argument("rate", type=int)
     parser.add_argument("--duration", default="2m")
     parser.add_argument("--k6-config", type=Path, help="optional k6 configuration (for example, local host routing)")
+    parser.add_argument("--k6-points", type=Path, help="optional raw k6 time series")
+    parser.add_argument("--output-dir", type=Path, default=RESULTS)
+    parser.add_argument("--expected-events-before", type=int)
     args = parser.parse_args()
     if args.rate < 1:
         parser.error("rate must be positive")
@@ -78,14 +81,16 @@ def main():
     link = fixture["links"][0]
     script = ROOT / ("performance/redirect-baseline.js" if args.workload == "hot"
                      else "docs/redirect-mixed-baseline.js")
-    RESULTS.mkdir(exist_ok=True)
+    args.output_dir.mkdir(exist_ok=True)
     stamp = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
-    prefix = RESULTS / f"{stamp}-{args.workload}-{args.rate}rps"
+    prefix = args.output_dir / f"{stamp}-{args.workload}-{args.rate}rps"
     raw_summary = Path(f"{prefix}-k6.json")
     command = ["k6", "run", "--quiet", "--summary-export", str(raw_summary),
                "-e", f"RATE={args.rate}", "-e", f"DURATION={args.duration}"]
     if args.k6_config:
         command += ["--config", str(args.k6_config)]
+    if args.k6_points:
+        command += ["--out", f"json={args.k6_points}"]
     if args.workload == "hot":
         command += ["-e", f"SHORT_URL={link['shortUrl']}",
                     "-e", f"EXPECTED_LOCATION={link['expectedLocation']}"]
@@ -94,6 +99,8 @@ def main():
     command.append(str(script))
 
     before = saved_events()
+    if args.expected_events_before is not None and before != args.expected_events_before:
+        raise RuntimeError("MySQL event count changed before k6 launch; investigate concurrent writes")
     initial_queue = queue_snapshot()
     if any(initial_queue[name]["ready"] or initial_queue[name]["unacked"]
            for name in ("main", "retry", "dead")):
@@ -113,9 +120,11 @@ def main():
 
     thread = threading.Thread(target=monitor, daemon=True)
     thread.start()
+    started = datetime.now().astimezone().isoformat()
     try:
         run = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
     finally:
+        finished = datetime.now().astimezone().isoformat()
         stop.set()
         thread.join()
 
@@ -136,6 +145,10 @@ def main():
         "workload": args.workload,
         "target_rps": args.rate,
         "duration": args.duration,
+        "k6_started_at": started,
+        "k6_finished_at": finished,
+        "rabbit_first_zero_after_k6_at": (snapshot["at"] if drained_seconds is not None else None),
+        "rabbit_before": initial_queue,
         "k6_exit_code": run.returncode,
         "requests": metric(summary, "http_reqs", "count"),
         "checks_rate": metric(summary, "checks", "value"),

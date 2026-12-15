@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="555" viewBox="0 0 860 555" role="img" aria-labelledby="title description">
+<title id="title">30 RPS 持续测试，每分钟队列采样峰值</title>
+<desc id="description">上图显示发布线程池中等待的任务数。下图显示 RabbitMQ 主队列 Ready 和 Unacked 数，以及重试和死信队列总数。</desc>
+<rect width="100%" height="100%" rx="12" fill="#f9fcfe"/>
+<g font-family="system-ui, sans-serif">
+<text x="75" y="39" fill="#152635" font-size="23" text-anchor="start" font-weight="700">30 RPS · 10 分钟队列变化</text>
+<text x="75" y="60" fill="#4e6578" font-size="13" text-anchor="start" font-weight="normal">纵轴为每分钟内采样到的峰值（条）</text>
+<text x="75" y="91" fill="#152635" font-size="15" text-anchor="start" font-weight="600">发布线程池</text>
+<line x1="75" y1="241" x2="818" y2="241" stroke="#dce7ef"/>
+<text x="66" y="245.0" fill="#4e6578" font-size="12" text-anchor="end" font-weight="normal">0</text>
+<line x1="75" y1="214.6" x2="818" y2="214.6" stroke="#dce7ef"/>
+<text x="66" y="218.6" fill="#4e6578" font-size="12" text-anchor="end" font-weight="normal">4</text>
+<line x1="75" y1="188.2" x2="818" y2="188.2" stroke="#dce7ef"/>
+<text x="66" y="192.2" fill="#4e6578" font-size="12" text-anchor="end" font-weight="normal">8</text>
+<line x1="75" y1="161.8" x2="818" y2="161.8" stroke="#dce7ef"/>
+<text x="66" y="165.8" fill="#4e6578" font-size="12" text-anchor="end" font-weight="normal">12</text>
+<line x1="75" y1="135.4" x2="818" y2="135.4" stroke="#dce7ef"/>
+<text x="66" y="139.4" fill="#4e6578" font-size="12" text-anchor="end" font-weight="normal">16</text>
+<line x1="75" y1="109" x2="818" y2="109" stroke="#dce7ef"/>
+<text x="66" y="113.0" fill="#4e6578" font-size="12" text-anchor="end" font-weight="normal">20</text>
+<text x="75.0" y="262" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">1</text>
+<text x="157.55555555555554" y="262" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">2</text>
+<text x="240.11111111111111" y="262" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">3</text>
+<text x="322.66666666666663" y="262" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">4</text>
+<text x="405.22222222222223" y="262" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">5</text>
+<text x="487.77777777777777" y="262" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">6</text>
+<text x="570.3333333333333" y="262" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">7</text>
+<text x="652.8888888888889" y="262" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">8</text>
+<text x="735.4444444444445" y="262" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">9</text>
+<text x="818.0" y="262" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">10</text>
+<text x="818" y="281" fill="#4e6578" font-size="12" text-anchor="end" font-weight="normal">分钟</text>
+<polyline points="75.0,241.0 157.6,241.0 240.1,214.6 322.7,241.0 405.2,241.0 487.8,241.0 570.3,128.8 652.9,241.0 735.4,241.0 818.0,208.0" fill="none" stroke="#006ca8" stroke-width="2.5"/>
+<circle cx="75.0" cy="241.0" r="3.1" fill="#006ca8"/>
+<circle cx="157.6" cy="241.0" r="3.1" fill="#006ca8"/>
+<circle cx="240.1" cy="214.6" r="3.1" fill="#006ca8"/>
+<circle cx="322.7" cy="241.0" r="3.1" fill="#006ca8"/>
+<circle cx="405.2" cy="241.0" r="3.1" fill="#006ca8"/>
+<circle cx="487.8" cy="241.0" r="3.1" fill="#006ca8"/>
+<circle cx="570.3" cy="128.8" r="3.1" fill="#006ca8"/>
+<circle cx="652.9" cy="241.0" r="3.1" fill="#006ca8"/>
+<circle cx="735.4" cy="241.0" r="3.1" fill="#006ca8"/>
+<circle cx="818.0" cy="208.0" r="3.1" fill="#006ca8"/>
+<line x1="75" y1="293" x2="93" y2="293" stroke="#006ca8" stroke-width="2.5"/>
+<text x="100" y="297" fill="#4e6578" font-size="12" text-anchor="start" font-weight="normal">发布池等待任务</text>
+<text x="75" y="329" fill="#152635" font-size="15" text-anchor="start" font-weight="600">RabbitMQ</text>
+<line x1="75" y1="479" x2="818" y2="479" stroke="#dce7ef"/>
+<text x="66" y="483.0" fill="#4e6578" font-size="12" text-anchor="end" font-weight="normal">0</text>
+<line x1="75" y1="452.6" x2="818" y2="452.6" stroke="#dce7ef"/>
+<text x="66" y="456.6" fill="#4e6578" font-size="12" text-anchor="end" font-weight="normal">3</text>
+<line x1="75" y1="426.2" x2="818" y2="426.2" stroke="#dce7ef"/>
+<text x="66" y="430.2" fill="#4e6578" font-size="12" text-anchor="end" font-weight="normal">6</text>
+<line x1="75" y1="399.8" x2="818" y2="399.8" stroke="#dce7ef"/>
+<text x="66" y="403.8" fill="#4e6578" font-size="12" text-anchor="end" font-weight="normal">9</text>
+<line x1="75" y1="373.4" x2="818" y2="373.4" stroke="#dce7ef"/>
+<text x="66" y="377.4" fill="#4e6578" font-size="12" text-anchor="end" font-weight="normal">12</text>
+<line x1="75" y1="347" x2="818" y2="347" stroke="#dce7ef"/>
+<text x="66" y="351.0" fill="#4e6578" font-size="12" text-anchor="end" font-weight="normal">15</text>
+<text x="75.0" y="500" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">1</text>
+<text x="157.55555555555554" y="500" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">2</text>
+<text x="240.11111111111111" y="500" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">3</text>
+<text x="322.66666666666663" y="500" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">4</text>
+<text x="405.22222222222223" y="500" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">5</text>
+<text x="487.77777777777777" y="500" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">6</text>
+<text x="570.3333333333333" y="500" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">7</text>
+<text x="652.8888888888889" y="500" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">8</text>
+<text x="735.4444444444445" y="500" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">9</text>
+<text x="818.0" y="500" fill="#4e6578" font-size="12" text-anchor="middle" font-weight="normal">10</text>
+<text x="818" y="519" fill="#4e6578" font-size="12" text-anchor="end" font-weight="normal">分钟</text>
+<polyline points="75.0,479.0 157.6,479.0 240.1,479.0 322.7,479.0 405.2,479.0 487.8,479.0 570.3,479.0 652.9,479.0 735.4,479.0 818.0,479.0" fill="none" stroke="#006ca8" stroke-width="2.5"/>
+<circle cx="75.0" cy="479.0" r="3.1" fill="#006ca8"/>
+<circle cx="157.6" cy="479.0" r="3.1" fill="#006ca8"/>
+<circle cx="240.1" cy="479.0" r="3.1" fill="#006ca8"/>
+<circle cx="322.7" cy="479.0" r="3.1" fill="#006ca8"/>
+<circle cx="405.2" cy="479.0" r="3.1" fill="#006ca8"/>
+<circle cx="487.8" cy="479.0" r="3.1" fill="#006ca8"/>
+<circle cx="570.3" cy="479.0" r="3.1" fill="#006ca8"/>
+<circle cx="652.9" cy="479.0" r="3.1" fill="#006ca8"/>
+<circle cx="735.4" cy="479.0" r="3.1" fill="#006ca8"/>
+<circle cx="818.0" cy="479.0" r="3.1" fill="#006ca8"/>
+<line x1="75" y1="531" x2="93" y2="531" stroke="#006ca8" stroke-width="2.5"/>
+<text x="100" y="535" fill="#4e6578" font-size="12" text-anchor="start" font-weight="normal">主队列 Ready</text>
+<polyline points="75.0,426.2 157.6,426.2 240.1,470.2 322.7,470.2 405.2,470.2 487.8,470.2 570.3,426.2 652.9,470.2 735.4,470.2 818.0,364.6" fill="none" stroke="#b34300" stroke-width="2.5"/>
+<circle cx="75.0" cy="426.2" r="3.1" fill="#b34300"/>
+<circle cx="157.6" cy="426.2" r="3.1" fill="#b34300"/>
+<circle cx="240.1" cy="470.2" r="3.1" fill="#b34300"/>
+<circle cx="322.7" cy="470.2" r="3.1" fill="#b34300"/>
+<circle cx="405.2" cy="470.2" r="3.1" fill="#b34300"/>
+<circle cx="487.8" cy="470.2" r="3.1" fill="#b34300"/>
+<circle cx="570.3" cy="426.2" r="3.1" fill="#b34300"/>
+<circle cx="652.9" cy="470.2" r="3.1" fill="#b34300"/>
+<circle cx="735.4" cy="470.2" r="3.1" fill="#b34300"/>
+<circle cx="818.0" cy="364.6" r="3.1" fill="#b34300"/>
+<line x1="255" y1="531" x2="273" y2="531" stroke="#b34300" stroke-width="2.5"/>
+<text x="280" y="535" fill="#4e6578" font-size="12" text-anchor="start" font-weight="normal">主队列 Unacked</text>
+<polyline points="75.0,479.0 157.6,479.0 240.1,479.0 322.7,479.0 405.2,479.0 487.8,479.0 570.3,479.0 652.9,479.0 735.4,479.0 818.0,479.0" fill="none" stroke="#007449" stroke-width="2.5" stroke-dasharray="7 8"/>
+<line x1="435" y1="531" x2="453" y2="531" stroke="#007449" stroke-width="2.5" stroke-dasharray="7 8"/>
+<text x="460" y="535" fill="#4e6578" font-size="12" text-anchor="start" font-weight="normal">重试队列</text>
+<polyline points="75.0,479.0 157.6,479.0 240.1,479.0 322.7,479.0 405.2,479.0 487.8,479.0 570.3,479.0 652.9,479.0 735.4,479.0 818.0,479.0" fill="none" stroke="#922370" stroke-width="2.5" stroke-dasharray="2 13"/>
+<line x1="615" y1="531" x2="633" y2="531" stroke="#922370" stroke-width="2.5" stroke-dasharray="2 13"/>
+<text x="640" y="535" fill="#4e6578" font-size="12" text-anchor="start" font-weight="normal">死信队列</text>
+</g>
+</svg>

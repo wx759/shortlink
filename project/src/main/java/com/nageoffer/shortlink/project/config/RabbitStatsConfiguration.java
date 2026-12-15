@@ -31,6 +31,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -70,9 +72,15 @@ public class RabbitStatsConfiguration {
     @Bean(destroyMethod = "shutdownNow")
     public ExecutorService statsPublishExecutor(
             @Value("${short-link.stats.rabbitmq.publish-workers:4}") int workers,
+            @Value("${short-link.stats.rabbitmq.publish-queue-capacity:0}") int queueCapacity,
             ObjectProvider<MeterRegistry> registries) {
+        if (workers <= 0 || queueCapacity < 0) {
+            throw new IllegalArgumentException("RabbitMQ publish workers must be positive and queue capacity must be nonnegative");
+        }
+        BlockingQueue<Runnable> queue = queueCapacity == 0
+                ? new SynchronousQueue<>() : new ArrayBlockingQueue<>(queueCapacity);
         ThreadPoolExecutor executor = new ThreadPoolExecutor(workers, workers, 0, TimeUnit.MILLISECONDS,
-                new SynchronousQueue<>(), task -> new Thread(task, "stats-rabbit-publisher"));
+                queue, task -> new Thread(task, "stats-rabbit-publisher"), new ThreadPoolExecutor.AbortPolicy());
         registries.ifAvailable(registry ->
                 new ExecutorServiceMetrics(executor, "stats-publisher", Tags.empty()).bindTo(registry));
         return executor;

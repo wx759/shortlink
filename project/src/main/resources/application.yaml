@@ -44,6 +44,7 @@ short-link:
     rabbitmq:
       publish-budget-ms: 250
       publish-workers: 4
+      publish-queue-capacity: 0
       retry-delay-ms: 5000
       max-retries: 3
       forward-budget-ms: 3000
