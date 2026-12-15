@@ -73,6 +73,10 @@ public class ShortLinkDO extends BaseDO {
      */
     private String gid;
 
+    private Long tenantId;
+
+    private Long createdByUserId;
+
     /**
      * 启用标识 0：启用 1：未启用
      */

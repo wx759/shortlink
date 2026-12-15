@@ -17,34 +17,28 @@
 
 package com.nageoffer.shortlink.project.common.biz.user;
 
-import cn.hutool.core.util.StrUtil;
-import jakarta.annotation.Nullable;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
-/**
- * 用户信息传输拦截器
- * 公众号：马丁玩编程，回复：加群，添加马哥微信（备注：link）获取项目资料
- */
+import java.io.IOException;
+
 @Component
+@RequiredArgsConstructor
 public class UserTransmitInterceptor implements HandlerInterceptor {
 
+    private final TenantRequestIdentity identity;
+
     @Override
-    public boolean preHandle(@Nullable HttpServletRequest request, @Nullable HttpServletResponse response, @Nullable Object handler) throws Exception {
-        String username = request.getHeader("username");
-        if (StrUtil.isNotBlank(username)) {
-            String userId = request.getHeader("userId");
-            String realName = request.getHeader("realName");
-            UserInfoDTO userInfoDTO = new UserInfoDTO(userId, username, realName);
-            UserContext.setUser(userInfoDTO);
-        }
-        return true;
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws IOException {
+        return identity.authenticate(request, response, true);
     }
 
     @Override
-    public void afterCompletion(@Nullable HttpServletRequest request, @Nullable HttpServletResponse response, @Nullable Object handler, Exception exception) throws Exception {
+    public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
+        TenantContext.clear();
         UserContext.removeUser();
     }
 }

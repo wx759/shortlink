@@ -5,34 +5,13 @@
         <div class="header">
           <div @click="toMySpace" class="logo">拿个offer-SaaS短链接@马丁</div>
           <div style="display: flex; align-items: center">
-            <a
-              class="link-span"
-              style="text-decoration: none"
-              target="_blank"
-              href="https://nageoffer.com/shortlink/"
-              >官方文档</a
-            >
-            <a
-              class="link-span"
-              style="text-decoration: none"
-              target="_blank"
-              href="https://nageoffer.com/planet/group/"
-              >加沟通群</a
-            >
-            <a
-                class="link-span"
-                style="text-decoration: none"
-                target="_blank"
-                href="https://nageoffer.com/shortlink/video/"
-            >🔥视频教程</a
-            >
-            <a
-                class="link-span"
-                style="text-decoration: none"
-                target="_blank"
-                href="http://shortlink.nageoffer.com"
-            >演示环境</a
-            >
+            <el-select v-if="tenants.length" :model-value="tenantId" placeholder="选择租户"
+                       style="width: 180px; margin-right: 12px" @change="selectTenant">
+              <el-option v-for="tenant in tenants" :key="tenant.tenantId" :label="tenant.name" :value="tenant.tenantId" />
+            </el-select>
+            <el-button v-if="activeTenant" text @click="showMembers = true">租户成员</el-button>
+            <el-button v-if="activeTenant?.role === 'ADMIN'" text @click="openTenantDialog(true)">重命名</el-button>
+            <el-button text @click="openTenantDialog()">创建租户</el-button>
             <el-dropdown>
               <div class="block">
                 <span
@@ -53,84 +32,129 @@
       </el-header>
       <el-main style="padding: 0">
         <div class="content-box">
-          <RouterView class="content-space" />
+          <RouterView v-if="activeTenant || route.name === 'Mine'" :key="tenantId || 'account'" class="content-space" />
+          <section v-else style="padding: 32px; background: white">
+            <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" />
+            <p v-if="loadingTenants">正在加载租户…</p>
+            <template v-else-if="!tenants.length">
+              <h2>你还没有加入租户</h2>
+              <p>创建自己的租户，或请已有租户的管理员用你的用户名直接添加你。</p>
+              <el-button type="primary" @click="openTenantDialog()">创建租户</el-button>
+              <el-button @click="loadTenants">刷新租户列表</el-button>
+            </template>
+            <p v-else>请在顶部选择要进入的租户。</p>
+          </section>
         </div>
       </el-main>
-      <!-- <el-container>
-        <el-aside width="180px">
-          <el-menu
-            active-text-color="#073372"
-            background-color="#0e5782"
-            class="el-menu-vertical-demo"
-            :default-active="getLasteRoute(route.path)"
-            text-color="#fff"
-            @select="handleSelect"
-          >
-            <template v-for="item in menuInfos" :key="item.name">
-              <el-menu-item :index="item.path">
-                <el-icon><icon-menu /></el-icon>
-                <span>{{ item.name }}</span>
-              </el-menu-item>
-            </template>
-          </el-menu></el-aside
-        >
-
-      </el-container> -->
+      <el-dialog v-model="showMembers" title="租户成员" destroy-on-close>
+        <TenantMembers v-if="showMembers && activeTenant" :key="tenantId"
+                       :can-manage="activeTenant.role === 'ADMIN'" @changed="loadTenants" />
+      </el-dialog>
+      <el-dialog v-model="showTenantDialog" :title="renaming ? '重命名租户' : '创建租户'" width="400px">
+        <el-form @submit.prevent="saveTenant">
+          <el-form-item label="租户名称">
+            <el-input v-model="tenantName" maxlength="64" />
+          </el-form-item>
+          <el-button type="primary" native-type="submit" :loading="saving" :disabled="!tenantName.trim()">保存</el-button>
+        </el-form>
+      </el-dialog>
     </el-container>
   </div>
 </template>
 
 <script setup>
-import { ref, getCurrentInstance, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { removeKey, removeUsername, getToken, getUsername } from '@/core/auth.js'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import user from '@/api/modules/user'
+import { createTenant, listTenants, renameTenant } from '@/api/modules/tenant'
+import { removeKey, removeUsername, getUsername } from '@/core/auth.js'
+import { getTenantId, setTenantId } from '@/core/tenant'
+import TenantMembers from '@/views/tenant/TenantMembers.vue'
 import { ElMessage } from 'element-plus'
-const { proxy } = getCurrentInstance()
-const API = proxy.$API
-// 当当前路径和菜单不匹配时，菜单不会被选中
+
 const router = useRouter()
-const squareUrl = ref('https://cube.elemecdn.com/9/c2/f0ee8a3c7c9638a54940382568c9dpng.png')
-const toMine = () => {
-  router.push('/home' + '/account')
+const route = useRoute()
+const username = getUsername()
+const tenants = ref([])
+const tenantId = ref(getTenantId())
+const activeTenant = computed(() => tenants.value.find((tenant) => tenant.tenantId === tenantId.value))
+const loadingTenants = ref(true)
+const loadError = ref('')
+const showMembers = ref(false)
+const showTenantDialog = ref(false)
+const tenantName = ref('')
+const renaming = ref(false)
+const saving = ref(false)
+let latestLoad = 0
+
+function selectTenant(id) {
+  if (id === tenantId.value) return
+  showMembers.value = false
+  setTenantId(id)
+  tenantId.value = id
 }
-// 登出
-const logout = async () => {
-  const token = getToken()
-  const username = getUsername()
-  // 请求登出的接口
-  await API.user.logout({ token, username })
-  // 删除cookies中的token和username
+
+async function loadTenants() {
+  const request = ++latestLoad
+  loadError.value = ''
+  loadingTenants.value = true
+  try {
+    const { data } = await listTenants()
+    if (request !== latestLoad) return
+    if (data.code !== '0') throw new Error(data.message)
+    tenants.value = data.data
+    if (!activeTenant.value) selectTenant(tenants.value.length === 1 ? tenants.value[0].tenantId : null)
+  } catch (failure) {
+    if (request === latestLoad) loadError.value = failure.response?.data?.message || failure.message
+  } finally {
+    if (request === latestLoad) loadingTenants.value = false
+  }
+}
+
+function openTenantDialog(rename = false) {
+  renaming.value = rename
+  tenantName.value = rename ? activeTenant.value.name : ''
+  showTenantDialog.value = true
+}
+
+async function saveTenant() {
+  if (saving.value || !tenantName.value.trim()) return
+  saving.value = true
+  try {
+    const { data } = await (renaming.value ? renameTenant(tenantName.value) : createTenant(tenantName.value))
+    if (data.code !== '0') throw new Error(data.message)
+    showTenantDialog.value = false
+    await loadTenants()
+    if (!renaming.value && tenants.value.some((tenant) => tenant.tenantId === data.data.tenantId)) {
+      selectTenant(data.data.tenantId)
+      toMySpace()
+    }
+  } catch (failure) {
+    if (failure.code !== 'ERR_CANCELED') ElMessage.error(failure.response?.data?.message || failure.message)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function logout() {
+  await user.logout()
   removeUsername()
   removeKey()
   localStorage.removeItem('token')
   localStorage.removeItem('username')
+  selectTenant(null)
   router.push('/login')
-  ElMessage.success('成功退出！')
-}
-// 点击左上方的图片跳转到我的空间
-const toMySpace = () => {
-  router.push('/home' + '/space')
-}
-const username = ref('')
-onMounted(async () => {
-  const actualUsername = getUsername()
-  const res = await API.user.queryUserInfo(actualUsername)
-  // firstName.value = res?.data?.data?.realName?.split('')[0]
-  username.value = truncateText(actualUsername, 8)
-})
-const extractColorByName = (name) => {
-  var temp = []
-  temp.push('#')
-  for (let index = 0; index < name.length; index++) {
-    temp.push(parseInt(name[index].charCodeAt(0), 10).toString(16))
-  }
-  return temp.slice(0, 5).join('').slice(0, 4)
 }
 
-// 辅助函数，用于截断文本
-const truncateText = (text, maxLength) => {
-  return text.length > maxLength ? text.slice(0, maxLength) + '...' : text
+function toMine() {
+  router.push('/home/account')
 }
+
+function toMySpace() {
+  router.push('/home/space')
+}
+
+onMounted(loadTenants)
 </script>
 
 <style lang="scss" scoped>

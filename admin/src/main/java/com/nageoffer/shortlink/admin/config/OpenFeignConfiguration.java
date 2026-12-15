@@ -17,7 +17,8 @@
 
 package com.nageoffer.shortlink.admin.config;
 
-import com.nageoffer.shortlink.admin.common.biz.user.UserContext;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import feign.RequestInterceptor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,9 +33,14 @@ public class OpenFeignConfiguration {
     @Bean
     public RequestInterceptor requestInterceptor() {
         return template -> {
-            template.header("username", UserContext.getUsername());
-            template.header("userId", UserContext.getUserId());
-            template.header("realName", UserContext.getRealName());
+            if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
+                for (String name : new String[]{"username", "token", "X-Tenant-Id"}) {
+                    String value = attributes.getRequest().getHeader(name);
+                    if (value != null) {
+                        template.header(name, value);
+                    }
+                }
+            }
         };
     }
 }

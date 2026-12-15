@@ -55,7 +55,7 @@ public interface LinkAccessStatsMapper extends BaseMapper<LinkAccessStatsDO> {
             "    t_link_access_stats tlas ON tl.full_short_url = tlas.full_short_url " +
             "WHERE " +
             "    tlas.full_short_url = #{param.fullShortUrl} " +
-            "    AND tl.gid = #{param.gid} " +
+            "    AND tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = #{param.enableStatus} " +
             "    AND tlas.date BETWEEN #{param.startDate} and #{param.endDate} " +
@@ -75,7 +75,7 @@ public interface LinkAccessStatsMapper extends BaseMapper<LinkAccessStatsDO> {
             "    t_link tl INNER JOIN " +
             "    t_link_access_stats tlas ON tl.full_short_url = tlas.full_short_url " +
             "WHERE " +
-            "    tl.gid = #{param.gid} " +
+            "    tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = '0' " +
             "    AND tlas.date BETWEEN #{param.startDate} and #{param.endDate} " +
@@ -94,7 +94,7 @@ public interface LinkAccessStatsMapper extends BaseMapper<LinkAccessStatsDO> {
             "    t_link_access_stats tlas ON tl.full_short_url = tlas.full_short_url " +
             "WHERE " +
             "    tlas.full_short_url = #{param.fullShortUrl} " +
-            "    AND tl.gid = #{param.gid} " +
+            "    AND tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = #{param.enableStatus} " +
             "    AND tlas.date BETWEEN #{param.startDate} and #{param.endDate} " +
@@ -112,7 +112,7 @@ public interface LinkAccessStatsMapper extends BaseMapper<LinkAccessStatsDO> {
             "    t_link tl INNER JOIN " +
             "    t_link_access_stats tlas ON tl.full_short_url = tlas.full_short_url " +
             "WHERE " +
-            "    tl.gid = #{param.gid} " +
+            "    tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = '0' " +
             "    AND tlas.date BETWEEN #{param.startDate} and #{param.endDate} " +
@@ -131,7 +131,7 @@ public interface LinkAccessStatsMapper extends BaseMapper<LinkAccessStatsDO> {
             "    t_link_access_stats tlas ON tl.full_short_url = tlas.full_short_url " +
             "WHERE " +
             "    tlas.full_short_url = #{param.fullShortUrl} " +
-            "    AND tl.gid = #{param.gid} " +
+            "    AND tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = #{param.enableStatus} " +
             "    AND tlas.date BETWEEN #{param.startDate} and #{param.endDate} " +
@@ -149,7 +149,7 @@ public interface LinkAccessStatsMapper extends BaseMapper<LinkAccessStatsDO> {
             "    t_link tl INNER JOIN " +
             "    t_link_access_stats tlas ON tl.full_short_url = tlas.full_short_url " +
             "WHERE " +
-            "    tl.gid = #{param.gid} " +
+            "    tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = '0' " +
             "    AND tlas.date BETWEEN #{param.startDate} and #{param.endDate} " +

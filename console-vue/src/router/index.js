@@ -50,10 +50,7 @@ router.beforeEach(async (to, from, next) => {
   setToken(localStorage.getItem('token'))
   setUsername(localStorage.getItem('username'))
   const token = getToken()
-  if (to.path === '/login') {
-    next()
-  }
-  if (isNotEmpty(token)) {
+  if (to.path === '/login' || isNotEmpty(token)) {
     next()
   } else {
     next('/login')

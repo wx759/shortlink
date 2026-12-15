@@ -54,7 +54,7 @@ public interface LinkBrowserStatsMapper extends BaseMapper<LinkBrowserStatsDO> {
             "    t_link_browser_stats tlbs ON tl.full_short_url = tlbs.full_short_url " +
             "WHERE " +
             "    tlbs.full_short_url = #{param.fullShortUrl} " +
-            "    AND tl.gid = #{param.gid} " +
+            "    AND tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = #{param.enableStatus} " +
             "    AND tlbs.date BETWEEN #{param.startDate} and #{param.endDate} " +
@@ -72,7 +72,7 @@ public interface LinkBrowserStatsMapper extends BaseMapper<LinkBrowserStatsDO> {
             "    t_link tl INNER JOIN " +
             "    t_link_browser_stats tlbs ON tl.full_short_url = tlbs.full_short_url " +
             "WHERE " +
-            "    tl.gid = #{param.gid} " +
+            "    tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = '0' " +
             "    AND tlbs.date BETWEEN #{param.startDate} and #{param.endDate} " +

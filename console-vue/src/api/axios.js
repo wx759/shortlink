@@ -1,5 +1,6 @@
 import axios from 'axios'
 import {getToken, getUsername} from '@/core/auth.js'
+import {getTenantId, setTenantId, tenantVersion} from '@/core/tenant.js'
 import {isNotEmpty} from '@/utils/plugins.js'
 import router from "@/router";
 import { ElMessage } from 'element-plus'
@@ -17,15 +18,26 @@ http.interceptors.request.use(
     (config) => {
         config.headers.Token = isNotEmpty(getToken()) ? getToken() : ''
         config.headers.Username = isNotEmpty(getUsername()) ? getUsername() : ''
+        const tenantId = getTenantId()
+        const globalRequest = config.url === '/tenant/mine' || config.url.startsWith('/user')
+            || config.url.startsWith('/actual/user') || (config.url === '/tenant' && config.method === 'post')
+        if (tenantId && !globalRequest) {
+            config.headers['X-Tenant-Id'] = tenantId
+            config.tenantVersion = tenantVersion()
+        }
         return config
     },
     (error) => {
-        return Promise.reject(error)
-    }
+        throw error
+    },
+    { synchronous: true }
 )
 // 响应拦截 -->在返回结果之前做一些事情
 http.interceptors.response.use(
     (res) => {
+        if (res.config.tenantVersion !== undefined && res.config.tenantVersion !== tenantVersion()) {
+            return Promise.reject(new axios.CanceledError('租户已切换'))
+        }
         if (res.status == 0 || res.status == 200) {
             // 请求成功对响应数据做处理，此处返回的数据是axios.then(res)中接收的数据
             // code值为 0 或 200 时视为成功
@@ -36,8 +48,12 @@ http.interceptors.response.use(
     (err) => {
         // 在请求错误时要做的事儿
         // 此处返回的数据是axios.catch(err)中接收的数据
-        if (err.response.status === 401) {
+        if (err.config?.tenantVersion !== undefined && err.config.tenantVersion !== tenantVersion()) {
+            return Promise.reject(new axios.CanceledError('租户已切换'))
+        }
+        if (err.response?.status === 401) {
             localStorage.removeItem('token')
+            setTenantId(null)
             router.push('/login')
         }
         return Promise.reject(err)

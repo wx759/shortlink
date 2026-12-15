@@ -53,7 +53,7 @@ public interface LinkNetworkStatsMapper extends BaseMapper<LinkNetworkStatsDO> {
             "    t_link_network_stats tlns ON tl.full_short_url = tlns.full_short_url " +
             "WHERE " +
             "    tlns.full_short_url = #{param.fullShortUrl} " +
-            "    AND tl.gid = #{param.gid} " +
+            "    AND tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = #{param.enableStatus} " +
             "    AND tlns.date BETWEEN #{param.startDate} and #{param.endDate} " +
@@ -71,7 +71,7 @@ public interface LinkNetworkStatsMapper extends BaseMapper<LinkNetworkStatsDO> {
             "    t_link tl INNER JOIN " +
             "    t_link_network_stats tlns ON tl.full_short_url = tlns.full_short_url " +
             "WHERE " +
-            "    tl.gid = #{param.gid} " +
+            "    tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = '0' " +
             "    AND tlns.date BETWEEN #{param.startDate} and #{param.endDate} " +

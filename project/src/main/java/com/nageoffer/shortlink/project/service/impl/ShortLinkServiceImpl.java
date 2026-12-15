@@ -17,6 +17,9 @@
 
 package com.nageoffer.shortlink.project.service.impl;
 
+import com.nageoffer.shortlink.project.common.biz.user.TenantAccessService;
+import com.nageoffer.shortlink.project.common.biz.user.TenantContext;
+import com.nageoffer.shortlink.project.common.biz.user.UserContext;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.lang.UUID;
 import cn.hutool.core.text.StrBuilder;
@@ -70,7 +73,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.net.HttpURLConnection;
@@ -101,6 +103,8 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
     private final RBloomFilter<String> shortUriCreateCachePenetrationBloomFilter;
     private final ShortLinkGotoMapper shortLinkGotoMapper;
     private final ShortLinkRedirectCache redirectCache;
+    private final TenantAccessService tenantAccess;
+    private final ShortLinkCreateWriter createWriter;
     private final StringRedisTemplate stringRedisTemplate;
     private final RedissonClient redissonClient;
     private final ShortLinkStatsSaveProducer shortLinkStatsSaveProducer;
@@ -110,113 +114,55 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
     @Value("${short-link.domain.default}")
     private String createShortLinkDefaultDomain;
 
-    @Transactional(rollbackFor = Exception.class)
     @Override
     public ShortLinkCreateRespDTO createShortLink(ShortLinkCreateReqDTO requestParam) {
-        // 短链接接口的并发量有多少？如何测试？详情查看：https://nageoffer.com/shortlink/question
+        tenantAccess.requireGroup(requestParam.getGid());
         verificationWhitelist(requestParam.getOriginUrl());
-        String shortLinkSuffix = generateSuffix(requestParam);
-        String fullShortUrl = StrBuilder.create(createShortLinkDefaultDomain)
-                .append("/")
-                .append(shortLinkSuffix)
-                .toString();
-        ShortLinkDO shortLinkDO = ShortLinkDO.builder()
-                .domain(createShortLinkDefaultDomain)
-                .originUrl(requestParam.getOriginUrl())
-                .gid(requestParam.getGid())
-                .createdType(requestParam.getCreatedType())
-                .validDateType(requestParam.getValidDateType())
-                .validDate(requestParam.getValidDate())
-                .describe(requestParam.getDescribe())
-                .shortUri(shortLinkSuffix)
-                .enableStatus(0)
-                .totalPv(0)
-                .totalUv(0)
-                .totalUip(0)
-                .delTime(0L)
-                .fullShortUrl(fullShortUrl)
-                .favicon(getFavicon(requestParam.getOriginUrl()))
-                .build();
-        ShortLinkGotoDO linkGotoDO = ShortLinkGotoDO.builder()
-                .fullShortUrl(fullShortUrl)
-                .gid(requestParam.getGid())
-                .build();
-        try {
-            // 短链接项目有多少数据？如何解决海量数据存储？详情查看：https://nageoffer.com/shortlink/question
-            baseMapper.insert(shortLinkDO);
-            // 短链接数据库分片键是如何考虑的？详情查看：https://nageoffer.com/shortlink/question
-            shortLinkGotoMapper.insert(linkGotoDO);
-        } catch (DuplicateKeyException ex) {
-            // 首先判断是否存在布隆过滤器，如果不存在直接新增
-            if (!shortUriCreateCachePenetrationBloomFilter.contains(fullShortUrl)) {
-                shortUriCreateCachePenetrationBloomFilter.add(fullShortUrl);
-            }
-            throw new ServiceException(String.format("短链接：%s 生成重复", fullShortUrl));
-        }
-        // 项目中短链接缓存预热是怎么做的？详情查看：https://nageoffer.com/shortlink/question
-        redirectCache.warmRedis(fullShortUrl, requestParam.getOriginUrl(), requestParam.getValidDate());
-        // 删除短链接后，布隆过滤器如何删除？详情查看：https://nageoffer.com/shortlink/question
-        shortUriCreateCachePenetrationBloomFilter.add(fullShortUrl);
-        return ShortLinkCreateRespDTO.builder()
-                .fullShortUrl("http://" + shortLinkDO.getFullShortUrl())
-                .originUrl(requestParam.getOriginUrl())
-                .gid(requestParam.getGid())
-                .build();
+        return createLink(requestParam, generateSuffix(requestParam), getFavicon(requestParam.getOriginUrl()));
     }
 
     @Override
     public ShortLinkCreateRespDTO createShortLinkByLock(ShortLinkCreateReqDTO requestParam) {
+        tenantAccess.requireGroup(requestParam.getGid());
         verificationWhitelist(requestParam.getOriginUrl());
-        String fullShortUrl;
-        // 为什么说布隆过滤器性能远胜于分布式锁？详情查看：https://nageoffer.com/shortlink/question
+        String favicon = getFavicon(requestParam.getOriginUrl());
         RLock lock = redissonClient.getLock(SHORT_LINK_CREATE_LOCK_KEY);
         lock.lock();
         try {
-            String shortLinkSuffix = generateSuffixByLock(requestParam);
-            fullShortUrl = StrBuilder.create(createShortLinkDefaultDomain)
-                    .append("/")
-                    .append(shortLinkSuffix)
-                    .toString();
-            ShortLinkDO shortLinkDO = ShortLinkDO.builder()
-                    .domain(createShortLinkDefaultDomain)
-                    .originUrl(requestParam.getOriginUrl())
-                    .gid(requestParam.getGid())
-                    .createdType(requestParam.getCreatedType())
-                    .validDateType(requestParam.getValidDateType())
-                    .validDate(requestParam.getValidDate())
-                    .describe(requestParam.getDescribe())
-                    .shortUri(shortLinkSuffix)
-                    .enableStatus(0)
-                    .totalPv(0)
-                    .totalUv(0)
-                    .totalUip(0)
-                    .delTime(0L)
-                    .fullShortUrl(fullShortUrl)
-                    .favicon(getFavicon(requestParam.getOriginUrl()))
-                    .build();
-            ShortLinkGotoDO linkGotoDO = ShortLinkGotoDO.builder()
-                    .fullShortUrl(fullShortUrl)
-                    .gid(requestParam.getGid())
-                    .build();
-            try {
-                baseMapper.insert(shortLinkDO);
-                shortLinkGotoMapper.insert(linkGotoDO);
-            } catch (DuplicateKeyException ex) {
-                throw new ServiceException(String.format("短链接：%s 生成重复", fullShortUrl));
-            }
-            redirectCache.warmRedis(fullShortUrl, requestParam.getOriginUrl(), requestParam.getValidDate());
+            return createLink(requestParam, generateSuffixByLock(requestParam), favicon);
         } finally {
             lock.unlock();
         }
-        return ShortLinkCreateRespDTO.builder()
-                .fullShortUrl("http://" + fullShortUrl)
-                .originUrl(requestParam.getOriginUrl())
-                .gid(requestParam.getGid())
-                .build();
+    }
+
+    private ShortLinkCreateRespDTO createLink(ShortLinkCreateReqDTO request, String suffix, String favicon) {
+        String fullShortUrl = createShortLinkDefaultDomain + "/" + suffix;
+        ShortLinkDO link = ShortLinkDO.builder()
+                .domain(createShortLinkDefaultDomain).originUrl(request.getOriginUrl())
+                .gid(request.getGid()).tenantId(TenantContext.requireTenantId())
+                .createdByUserId(Long.valueOf(UserContext.getUserId()))
+                .createdType(request.getCreatedType()).validDateType(request.getValidDateType())
+                .validDate(request.getValidDate()).describe(request.getDescribe()).shortUri(suffix)
+                .enableStatus(0).totalPv(0).totalUv(0).totalUip(0).delTime(0L)
+                .fullShortUrl(fullShortUrl).favicon(favicon).build();
+        try {
+            createWriter.insert(link);
+        } catch (DuplicateKeyException duplicate) {
+            throw new ServiceException("短链接生成重复");
+        }
+        try {
+            shortUriCreateCachePenetrationBloomFilter.add(fullShortUrl);
+            redirectCache.warmRedis(fullShortUrl, request.getOriginUrl(), request.getValidDate());
+        } catch (RuntimeException unavailable) {
+            log.error("Short link {} committed but cache warmup failed", fullShortUrl, unavailable);
+        }
+        return ShortLinkCreateRespDTO.builder().fullShortUrl("http://" + fullShortUrl)
+                .originUrl(request.getOriginUrl()).gid(request.getGid()).build();
     }
 
     @Override
     public ShortLinkBatchCreateRespDTO batchCreateShortLink(ShortLinkBatchCreateReqDTO requestParam) {
+        tenantAccess.requireGroup(requestParam.getGid());
         List<String> originUrls = requestParam.getOriginUrls();
         List<String> describes = requestParam.getDescribes();
         List<ShortLinkBaseInfoRespDTO> result = new ArrayList<>();
@@ -232,7 +178,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                         .describe(describes.get(i))
                         .build();
                 result.add(linkBaseInfoRespDTO);
-            } catch (Throwable ex) {
+            } catch (RuntimeException ex) {
                 log.error("批量创建短链接失败，原始参数：{}", originUrls.get(i));
             }
         }
@@ -244,6 +190,8 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
 
     @Override
     public void updateShortLink(ShortLinkUpdateReqDTO requestParam) {
+        tenantAccess.requireGroup(requestParam.getOriginGid());
+        tenantAccess.requireGroup(requestParam.getGid());
         verificationWhitelist(requestParam.getOriginUrl());
         if (updateWithLock(requestParam, false, null) == UpdateResult.FETCH_FAVICON) {
             String favicon = getFavicon(requestParam.getOriginUrl());
@@ -270,6 +218,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
     private UpdateResult updateShortLinkInTransaction(ShortLinkUpdateReqDTO requestParam,
                                                        boolean faviconFetched, String favicon) {
         LambdaQueryWrapper<ShortLinkDO> queryWrapper = Wrappers.lambdaQuery(ShortLinkDO.class)
+                .eq(ShortLinkDO::getTenantId, TenantContext.requireTenantId())
                 .eq(ShortLinkDO::getGid, requestParam.getOriginGid())
                 .eq(ShortLinkDO::getFullShortUrl, requestParam.getFullShortUrl())
                 .eq(ShortLinkDO::getDelFlag, 0)
@@ -285,6 +234,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         String updatedFavicon = originChanged ? favicon : hasShortLinkDO.getFavicon();
         if (Objects.equals(hasShortLinkDO.getGid(), requestParam.getGid())) {
             LambdaUpdateWrapper<ShortLinkDO> updateWrapper = Wrappers.lambdaUpdate(ShortLinkDO.class)
+                    .eq(ShortLinkDO::getTenantId, TenantContext.requireTenantId())
                     .eq(ShortLinkDO::getFullShortUrl, requestParam.getFullShortUrl())
                     .eq(ShortLinkDO::getGid, requestParam.getGid())
                     .eq(ShortLinkDO::getDelFlag, 0)
@@ -304,6 +254,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
             baseMapper.update(shortLinkDO, updateWrapper);
         } else {
             LambdaUpdateWrapper<ShortLinkDO> linkUpdateWrapper = Wrappers.lambdaUpdate(ShortLinkDO.class)
+                    .eq(ShortLinkDO::getTenantId, TenantContext.requireTenantId())
                     .eq(ShortLinkDO::getFullShortUrl, requestParam.getFullShortUrl())
                     .eq(ShortLinkDO::getGid, hasShortLinkDO.getGid())
                     .eq(ShortLinkDO::getDelFlag, 0)
@@ -315,7 +266,9 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
             delShortLinkDO.setDelFlag(1);
             baseMapper.update(delShortLinkDO, linkUpdateWrapper);
             ShortLinkDO shortLinkDO = ShortLinkDO.builder()
-                    .domain(createShortLinkDefaultDomain)
+                    .domain(hasShortLinkDO.getDomain())
+                    .tenantId(hasShortLinkDO.getTenantId())
+                    .createdByUserId(hasShortLinkDO.getCreatedByUserId())
                     .originUrl(requestParam.getOriginUrl())
                     .gid(requestParam.getGid())
                     .createdType(hasShortLinkDO.getCreatedType())
@@ -332,13 +285,13 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                     .delTime(0L)
                     .build();
             baseMapper.insert(shortLinkDO);
-            LambdaQueryWrapper<ShortLinkGotoDO> linkGotoQueryWrapper = Wrappers.lambdaQuery(ShortLinkGotoDO.class)
-                    .eq(ShortLinkGotoDO::getFullShortUrl, requestParam.getFullShortUrl())
-                    .eq(ShortLinkGotoDO::getGid, hasShortLinkDO.getGid());
-            ShortLinkGotoDO shortLinkGotoDO = shortLinkGotoMapper.selectOne(linkGotoQueryWrapper);
-            shortLinkGotoMapper.delete(linkGotoQueryWrapper);
-            shortLinkGotoDO.setGid(requestParam.getGid());
-            shortLinkGotoMapper.insert(shortLinkGotoDO);
+            int changed = shortLinkGotoMapper.update(null, Wrappers.lambdaUpdate(ShortLinkGotoDO.class)
+                    .eq(ShortLinkGotoDO::getFullShortUrl, hasShortLinkDO.getFullShortUrl())
+                    .eq(ShortLinkGotoDO::getGid, hasShortLinkDO.getGid())
+                    .set(ShortLinkGotoDO::getGid, requestParam.getGid()));
+            if (changed != 1) {
+                throw new ServiceException("短链接路由不存在");
+            }
         }
         boolean redirectChanged = originChanged
                 || !Objects.equals(hasShortLinkDO.getValidDateType(), requestParam.getValidDateType())
@@ -348,6 +301,8 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
 
     @Override
     public IPage<ShortLinkPageRespDTO> pageShortLink(ShortLinkPageReqDTO requestParam) {
+        tenantAccess.requireGroup(requestParam.getGid());
+        requestParam.setTenantId(TenantContext.requireTenantId());
         IPage<ShortLinkDO> resultPage = baseMapper.pageLink(requestParam);
         return resultPage.convert(each -> {
             ShortLinkPageRespDTO result = BeanUtil.toBean(each, ShortLinkPageRespDTO.class);
@@ -358,8 +313,13 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
 
     @Override
     public List<ShortLinkGroupCountQueryRespDTO> listGroupShortLinkCount(List<String> requestParam) {
+        if (requestParam.isEmpty()) {
+            return List.of();
+        }
+        tenantAccess.requireGroups(requestParam);
         QueryWrapper<ShortLinkDO> queryWrapper = Wrappers.query(new ShortLinkDO())
                 .select("gid as gid, count(*) as shortLinkCount")
+                .eq("tenant_id", TenantContext.requireTenantId())
                 .in("gid", requestParam)
                 .eq("enable_status", 0)
                 .eq("del_flag", 0)
@@ -490,12 +450,9 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
             originUrl += UUID.randomUUID().toString();
             // 短链接哈希算法生成冲突问题如何解决？详情查看：https://nageoffer.com/shortlink/question
             shorUri = HashUtil.hashToBase62(originUrl);
-            LambdaQueryWrapper<ShortLinkDO> queryWrapper = Wrappers.lambdaQuery(ShortLinkDO.class)
-                    .eq(ShortLinkDO::getGid, requestParam.getGid())
-                    .eq(ShortLinkDO::getFullShortUrl, createShortLinkDefaultDomain + "/" + shorUri)
-                    .eq(ShortLinkDO::getDelFlag, 0);
-            ShortLinkDO shortLinkDO = baseMapper.selectOne(queryWrapper);
-            if (shortLinkDO == null) {
+            Long existing = shortLinkGotoMapper.selectCount(Wrappers.lambdaQuery(ShortLinkGotoDO.class)
+                    .eq(ShortLinkGotoDO::getFullShortUrl, createShortLinkDefaultDomain + "/" + shorUri));
+            if (existing == 0) {
                 break;
             }
             customGenerateCount++;

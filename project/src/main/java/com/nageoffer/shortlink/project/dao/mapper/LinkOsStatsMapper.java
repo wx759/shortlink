@@ -54,7 +54,7 @@ public interface LinkOsStatsMapper extends BaseMapper<LinkOsStatsDO> {
             "    t_link_os_stats tlos ON tl.full_short_url = tlos.full_short_url " +
             "WHERE " +
             "    tlos.full_short_url = #{param.fullShortUrl} " +
-            "    AND tl.gid = #{param.gid} " +
+            "    AND tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = #{param.enableStatus} " +
             "    AND tlos.date BETWEEN #{param.startDate} and #{param.endDate} " +
@@ -72,7 +72,7 @@ public interface LinkOsStatsMapper extends BaseMapper<LinkOsStatsDO> {
             "    t_link tl INNER JOIN " +
             "    t_link_os_stats tlos ON tl.full_short_url = tlos.full_short_url " +
             "WHERE " +
-            "    tl.gid = #{param.gid} " +
+            "    tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = '0' " +
             "    AND tlos.date BETWEEN #{param.startDate} and #{param.endDate} " +

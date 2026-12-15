@@ -53,7 +53,7 @@ public interface LinkLocaleStatsMapper extends BaseMapper<LinkLocaleStatsDO> {
             "    t_link_locale_stats tlls ON tl.full_short_url = tlls.full_short_url " +
             "WHERE " +
             "    tlls.full_short_url = #{param.fullShortUrl} " +
-            "    AND tl.gid = #{param.gid} " +
+            "    AND tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = #{param.enableStatus} " +
             "    AND tlls.date BETWEEN #{param.startDate} and #{param.endDate} " +
@@ -71,7 +71,7 @@ public interface LinkLocaleStatsMapper extends BaseMapper<LinkLocaleStatsDO> {
             "    t_link tl INNER JOIN " +
             "    t_link_locale_stats tlls ON tl.full_short_url = tlls.full_short_url " +
             "WHERE " +
-            "    tl.gid = #{param.gid} " +
+            "    tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = '0' " +
             "    AND tlls.date BETWEEN #{param.startDate} and #{param.endDate} " +

@@ -151,6 +151,18 @@ Caffeine 默认启用，每个实例最多缓存 10,000 条有效跳转地址，
 
 ### 以后每次运行
 
+首次切换到多租户版本时，在启动新 JAR 之前先备份数据库、停止旧版管理写入，再执行租户迁移。新库也在导入示例数据后执行一次。迁移只在升级时运行，日常重启可以跳过。
+
+```sh
+read -r -s MYSQL_PWD
+export MYSQL_PWD
+python3 resources/database/migrations/migrate-tenants.py \
+  --database link --mysql "$(brew --prefix mysql@8.0)/bin/mysql"
+unset MYSQL_PWD
+```
+
+首版只启动 `aggregation`，控制台负责创建租户、选择租户和添加成员。详见[多租户方案与验证步骤](docs/shortlink-multi-tenant-refactor-outline-v1.4.md)。
+
 1. 确保 MySQL、Redis 和 RabbitMQ 正在运行。如果已经启动，`brew services start` 会提示 `already started`，可以直接继续：
 
    ```sh

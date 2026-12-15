@@ -38,7 +38,6 @@
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item @click="showEditGroup(item.gid, item.name)">编辑</el-dropdown-item>
-                    <el-dropdown-item @click="deleteGroup(item.gid)">删除</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
               </el-dropdown>
@@ -676,17 +675,6 @@ const addGroup = async () => {
   }
   isAddGroup.value = false
   addGroupLoading.value = false
-}
-// 删除分组
-const deleteGroup = async (gid) => {
-  const res = await API.group.deleteGroup({ gid })
-  selectedIndex.value = 0
-  if (res.data.success) {
-    ElMessage.success('删除成功')
-    getGroupInfo(queryPage)
-  } else {
-    ElMessage.error(res.data.message)
-  }
 }
 // 编辑分组
 const isEditGroup = ref(false)

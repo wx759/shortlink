@@ -17,6 +17,10 @@
 
 package com.nageoffer.shortlink.project.service.impl;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.nageoffer.shortlink.project.common.biz.user.TenantAccessService;
+import com.nageoffer.shortlink.project.common.biz.user.TenantContext;
+import com.nageoffer.shortlink.project.common.convention.exception.ClientException;
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -44,10 +48,13 @@ import org.springframework.stereotype.Service;
 public class RecycleBinServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLinkDO> implements RecycleBinService {
 
     private final ShortLinkRedirectCache redirectCache;
+    private final TenantAccessService tenantAccess;
 
     @Override
     public void saveRecycleBin(RecycleBinSaveReqDTO requestParam) {
+        tenantAccess.requireGroup(requestParam.getGid());
         LambdaUpdateWrapper<ShortLinkDO> updateWrapper = Wrappers.lambdaUpdate(ShortLinkDO.class)
+                .eq(ShortLinkDO::getTenantId, TenantContext.requireTenantId())
                 .eq(ShortLinkDO::getFullShortUrl, requestParam.getFullShortUrl())
                 .eq(ShortLinkDO::getGid, requestParam.getGid())
                 .eq(ShortLinkDO::getEnableStatus, 0)
@@ -57,15 +64,21 @@ public class RecycleBinServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLin
                 .build();
         String fullShortUrl = requestParam.getFullShortUrl();
         redirectCache.withWriteLock(fullShortUrl, "disable", () -> {
-            if (baseMapper.update(shortLinkDO, updateWrapper) > 0) {
-                redirectCache.invalidateAfterCommit(fullShortUrl, "disable");
+            if (baseMapper.update(shortLinkDO, updateWrapper) == 0) {
+                throw new ClientException("短链接记录不存在");
             }
+            redirectCache.invalidateAfterCommit(fullShortUrl, "disable");
             return null;
         });
     }
 
     @Override
     public IPage<ShortLinkPageRespDTO> pageShortLink(ShortLinkRecycleBinPageReqDTO requestParam) {
+        if (requestParam.getGidList() == null || requestParam.getGidList().isEmpty()) {
+            return new Page<>(requestParam.getCurrent(), requestParam.getSize());
+        }
+        tenantAccess.requireGroups(requestParam.getGidList());
+        requestParam.setTenantId(TenantContext.requireTenantId());
         IPage<ShortLinkDO> resultPage = baseMapper.pageRecycleBinLink(requestParam);
         return resultPage.convert(each -> {
             ShortLinkPageRespDTO result = BeanUtil.toBean(each, ShortLinkPageRespDTO.class);
@@ -76,7 +89,9 @@ public class RecycleBinServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLin
 
     @Override
     public void recoverRecycleBin(RecycleBinRecoverReqDTO requestParam) {
+        tenantAccess.requireGroup(requestParam.getGid());
         LambdaUpdateWrapper<ShortLinkDO> updateWrapper = Wrappers.lambdaUpdate(ShortLinkDO.class)
+                .eq(ShortLinkDO::getTenantId, TenantContext.requireTenantId())
                 .eq(ShortLinkDO::getFullShortUrl, requestParam.getFullShortUrl())
                 .eq(ShortLinkDO::getGid, requestParam.getGid())
                 .eq(ShortLinkDO::getEnableStatus, 1)
@@ -86,16 +101,19 @@ public class RecycleBinServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLin
                 .build();
         String fullShortUrl = requestParam.getFullShortUrl();
         redirectCache.withWriteLock(fullShortUrl, "recover", () -> {
-            if (baseMapper.update(shortLinkDO, updateWrapper) > 0) {
-                redirectCache.invalidateAfterCommit(fullShortUrl, "recover");
+            if (baseMapper.update(shortLinkDO, updateWrapper) == 0) {
+                throw new ClientException("短链接记录不存在");
             }
+            redirectCache.invalidateAfterCommit(fullShortUrl, "recover");
             return null;
         });
     }
 
     @Override
     public void removeRecycleBin(RecycleBinRemoveReqDTO requestParam) {
+        tenantAccess.requireGroup(requestParam.getGid());
         LambdaUpdateWrapper<ShortLinkDO> updateWrapper = Wrappers.lambdaUpdate(ShortLinkDO.class)
+                .eq(ShortLinkDO::getTenantId, TenantContext.requireTenantId())
                 .eq(ShortLinkDO::getFullShortUrl, requestParam.getFullShortUrl())
                 .eq(ShortLinkDO::getGid, requestParam.getGid())
                 .eq(ShortLinkDO::getEnableStatus, 1)
@@ -107,9 +125,10 @@ public class RecycleBinServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLin
         delShortLinkDO.setDelFlag(1);
         String fullShortUrl = requestParam.getFullShortUrl();
         redirectCache.withWriteLock(fullShortUrl, "delete", () -> {
-            if (baseMapper.update(delShortLinkDO, updateWrapper) > 0) {
-                redirectCache.invalidateAfterCommit(fullShortUrl, "delete");
+            if (baseMapper.update(delShortLinkDO, updateWrapper) == 0) {
+                throw new ClientException("短链接记录不存在");
             }
+            redirectCache.invalidateAfterCommit(fullShortUrl, "delete");
             return null;
         });
     }

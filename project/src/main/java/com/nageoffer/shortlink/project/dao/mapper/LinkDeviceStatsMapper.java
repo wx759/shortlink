@@ -53,7 +53,7 @@ public interface LinkDeviceStatsMapper extends BaseMapper<LinkDeviceStatsDO> {
             "    t_link_device_stats tlds ON tl.full_short_url = tlds.full_short_url " +
             "WHERE " +
             "    tlds.full_short_url = #{param.fullShortUrl} " +
-            "    AND tl.gid = #{param.gid} " +
+            "    AND tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = #{param.enableStatus} " +
             "    AND tlds.date BETWEEN #{param.startDate} and #{param.endDate} " +
@@ -71,7 +71,7 @@ public interface LinkDeviceStatsMapper extends BaseMapper<LinkDeviceStatsDO> {
             "    t_link tl INNER JOIN " +
             "    t_link_device_stats tlds ON tl.full_short_url = tlds.full_short_url " +
             "WHERE " +
-            "    tl.gid = #{param.gid} " +
+            "    tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = '0' " +
             "    AND tlds.date BETWEEN #{param.startDate} and #{param.endDate} " +

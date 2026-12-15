@@ -27,6 +27,9 @@ import lombok.Data;
  */
 @Data
 public class ShortLinkPageReqDTO extends Page<ShortLinkDO> {
+    // Set by the service from the verified tenant context before invoking a mapper.
+    private Long tenantId;
+
 
     /**
      * 分组标识

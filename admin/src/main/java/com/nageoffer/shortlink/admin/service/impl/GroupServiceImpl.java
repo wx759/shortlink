@@ -18,13 +18,13 @@
 package com.nageoffer.shortlink.admin.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.nageoffer.shortlink.admin.common.biz.user.UserContext;
+import com.nageoffer.shortlink.admin.common.biz.user.TenantContext;
 import com.nageoffer.shortlink.admin.common.convention.exception.ClientException;
 import com.nageoffer.shortlink.admin.common.convention.exception.ServiceException;
 import com.nageoffer.shortlink.admin.common.convention.result.Result;
@@ -47,6 +47,10 @@ import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.Objects;
@@ -67,60 +71,65 @@ public class GroupServiceImpl extends ServiceImpl<GroupMapper, GroupDO> implemen
     private final GroupUniqueMapper groupUniqueMapper;
     private final ShortLinkActualRemoteService shortLinkActualRemoteService;
     private final RedissonClient redissonClient;
+    private final TransactionTemplate transactionTemplate;
 
     @Value("${short-link.group.max-num}")
     private Integer groupMaxNum;
 
     @Override
     public void saveGroup(String groupName) {
-        saveGroup(UserContext.getUsername(), groupName);
+        saveGroup(TenantContext.requireTenantId(), groupName);
     }
 
     @Override
-    public void saveGroup(String username, String groupName) {
-        RLock lock = redissonClient.getLock(String.format(LOCK_GROUP_CREATE_KEY, username));
+    public void saveGroup(long tenantId, String groupName) {
+        RLock lock = redissonClient.getLock(String.format(LOCK_GROUP_CREATE_KEY, tenantId));
         lock.lock();
         try {
-            LambdaQueryWrapper<GroupDO> queryWrapper = Wrappers.lambdaQuery(GroupDO.class)
-                    .eq(GroupDO::getUsername, username)
-                    .eq(GroupDO::getDelFlag, 0);
-            List<GroupDO> groupDOList = baseMapper.selectList(queryWrapper);
-            if (CollUtil.isNotEmpty(groupDOList) && groupDOList.size() == groupMaxNum) {
-                throw new ClientException(String.format("已超出最大分组数：%d", groupMaxNum));
-            }
-            int retryCount = 0;
-            int maxRetries = 10;
-            String gid = null;
-            while (retryCount < maxRetries) {
-                gid = saveGroupUniqueReturnGid();
-                if (StrUtil.isNotEmpty(gid)) {
-                    GroupDO groupDO = GroupDO.builder()
-                            .gid(gid)
-                            .sortOrder(0)
-                            .username(username)
-                            .name(groupName)
-                            .build();
-                    baseMapper.insert(groupDO);
-                    gidRegisterCachePenetrationBloomFilter.add(gid);
-                    break;
-                }
-                retryCount++;
-            }
-            if (StrUtil.isEmpty(gid)) {
-                throw new ServiceException("生成分组标识频繁");
-            }
+            transactionTemplate.executeWithoutResult(status -> insertGroup(tenantId, groupName));
         } finally {
             lock.unlock();
         }
+    }
+
+    private void insertGroup(long tenantId, String name) {
+        Long count = baseMapper.selectCount(Wrappers.lambdaQuery(GroupDO.class)
+                .eq(GroupDO::getTenantId, tenantId).eq(GroupDO::getDelFlag, 0));
+        if (count >= groupMaxNum) {
+            throw new ClientException(String.format("已超出最大分组数：%d", groupMaxNum));
+        }
+        for (int attempt = 0; attempt < 10; attempt++) {
+            String gid = saveGroupUniqueReturnGid();
+            if (StrUtil.isNotEmpty(gid)) {
+                baseMapper.insert(GroupDO.builder().gid(gid).sortOrder(0)
+                        .username(UserContext.getUsername()).name(name).tenantId(tenantId)
+                        .createdByUserId(Long.valueOf(UserContext.getUserId())).build());
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        try {
+                            gidRegisterCachePenetrationBloomFilter.add(gid);
+                        } catch (RuntimeException failure) {
+                            log.warn("Unable to warm group Bloom filter for gid {}", gid, failure);
+                        }
+                    }
+                });
+                return;
+            }
+        }
+        throw new ServiceException("生成分组标识频繁");
     }
 
     @Override
     public List<ShortLinkGroupRespDTO> listGroup() {
         LambdaQueryWrapper<GroupDO> queryWrapper = Wrappers.lambdaQuery(GroupDO.class)
                 .eq(GroupDO::getDelFlag, 0)
-                .eq(GroupDO::getUsername, UserContext.getUsername())
+                .eq(GroupDO::getTenantId, TenantContext.requireTenantId())
                 .orderByDesc(GroupDO::getSortOrder, GroupDO::getUpdateTime);
         List<GroupDO> groupDOList = baseMapper.selectList(queryWrapper);
+        if (groupDOList.isEmpty()) {
+            return List.of();
+        }
         Result<List<ShortLinkGroupCountQueryRespDTO>> listResult = shortLinkActualRemoteService
                 .listGroupShortLinkCount(groupDOList.stream().map(GroupDO::getGid).toList());
         List<ShortLinkGroupRespDTO> shortLinkGroupRespDTOList = BeanUtil.copyToList(groupDOList, ShortLinkGroupRespDTO.class);
@@ -136,36 +145,38 @@ public class GroupServiceImpl extends ServiceImpl<GroupMapper, GroupDO> implemen
     @Override
     public void updateGroup(ShortLinkGroupUpdateReqDTO requestParam) {
         LambdaUpdateWrapper<GroupDO> updateWrapper = Wrappers.lambdaUpdate(GroupDO.class)
-                .eq(GroupDO::getUsername, UserContext.getUsername())
+                .eq(GroupDO::getTenantId, TenantContext.requireTenantId())
                 .eq(GroupDO::getGid, requestParam.getGid())
                 .eq(GroupDO::getDelFlag, 0);
         GroupDO groupDO = new GroupDO();
         groupDO.setName(requestParam.getName());
-        baseMapper.update(groupDO, updateWrapper);
+        if (baseMapper.update(groupDO, updateWrapper) == 0) {
+            throw new ClientException("分组不存在");
+        }
     }
 
     @Override
     public void deleteGroup(String gid) {
-        LambdaUpdateWrapper<GroupDO> updateWrapper = Wrappers.lambdaUpdate(GroupDO.class)
-                .eq(GroupDO::getUsername, UserContext.getUsername())
-                .eq(GroupDO::getGid, gid)
-                .eq(GroupDO::getDelFlag, 0);
-        GroupDO groupDO = new GroupDO();
-        groupDO.setDelFlag(1);
-        baseMapper.update(groupDO, updateWrapper);
+        throw new ClientException("首版暂不支持删除分组");
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void sortGroup(List<ShortLinkGroupSortReqDTO> requestParam) {
         requestParam.forEach(each -> {
             GroupDO groupDO = GroupDO.builder()
                     .sortOrder(each.getSortOrder())
                     .build();
             LambdaUpdateWrapper<GroupDO> updateWrapper = Wrappers.lambdaUpdate(GroupDO.class)
-                    .eq(GroupDO::getUsername, UserContext.getUsername())
+                    .eq(GroupDO::getTenantId, TenantContext.requireTenantId())
                     .eq(GroupDO::getGid, each.getGid())
                     .eq(GroupDO::getDelFlag, 0);
-            baseMapper.update(groupDO, updateWrapper);
+            if (baseMapper.update(groupDO, updateWrapper) == 0
+                    && baseMapper.selectCount(Wrappers.lambdaQuery(GroupDO.class)
+                    .eq(GroupDO::getTenantId, TenantContext.requireTenantId())
+                    .eq(GroupDO::getGid, each.getGid()).eq(GroupDO::getDelFlag, 0)) == 0) {
+                throw new ClientException("分组不存在");
+            }
         });
     }
 

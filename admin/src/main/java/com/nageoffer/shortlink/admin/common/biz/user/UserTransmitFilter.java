@@ -17,37 +17,49 @@
 
 package com.nageoffer.shortlink.admin.common.biz.user;
 
-import cn.hutool.core.util.StrUtil;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import lombok.SneakyThrows;
+import org.springframework.web.util.UrlPathHelper;
 
-/**
- * 用户信息传输过滤器
- * 公众号：马丁玩编程，回复：加群，添加马哥微信（备注：link）获取项目资料
- */
+import java.io.IOException;
+
 @RequiredArgsConstructor
 public class UserTransmitFilter implements Filter {
 
-    @SneakyThrows
+    private static final String API = "/api/short-link/admin/v1/";
+    private final TenantRequestIdentity identity;
+
     @Override
-    public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain filterChain) {
-        HttpServletRequest httpServletRequest = (HttpServletRequest) servletRequest;
-        String username = httpServletRequest.getHeader("username");
-        if (StrUtil.isNotBlank(username)) {
-            String userId = httpServletRequest.getHeader("userId");
-            String realName = httpServletRequest.getHeader("realName");
-            UserInfoDTO userInfoDTO = new UserInfoDTO(userId, username, realName);
-            UserContext.setUser(userInfoDTO);
+    public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
+            throws IOException, ServletException {
+        HttpServletRequest http = (HttpServletRequest) request;
+        String path = UrlPathHelper.defaultInstance.getPathWithinApplication(http);
+        if (!path.startsWith(API) || isPublic(path.substring(API.length()), http.getMethod())) {
+            chain.doFilter(request, response);
+            return;
         }
+        String endpoint = path.substring(API.length());
+        boolean tenantRequired = !(endpoint.startsWith("user/") || endpoint.equals("user")
+                || endpoint.startsWith("actual/user/") || endpoint.equals("tenant/mine")
+                || (endpoint.equals("tenant") && "POST".equals(http.getMethod())));
         try {
-            filterChain.doFilter(servletRequest, servletResponse);
+            if (identity.authenticate(http, (HttpServletResponse) response, tenantRequired)) {
+                chain.doFilter(request, response);
+            }
         } finally {
+            TenantContext.clear();
             UserContext.removeUser();
         }
+    }
+
+    private boolean isPublic(String endpoint, String method) {
+        return ("POST".equals(method) && (endpoint.equals("user") || endpoint.equals("user/login")))
+                || ("GET".equals(method) && (endpoint.equals("user/has-username") || endpoint.equals("user/check-login")));
     }
 }

@@ -48,7 +48,7 @@ public interface LinkAccessLogsMapper extends BaseMapper<LinkAccessLogsDO> {
             "    t_link_access_logs tlal ON tl.full_short_url = tlal.full_short_url " +
             "WHERE " +
             "    tlal.full_short_url = #{param.fullShortUrl} " +
-            "    AND tl.gid = #{param.gid} " +
+            "    AND tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = #{param.enableStatus} " +
             "    AND tlal.create_time BETWEEN #{param.startDate} and #{param.endDate} " +
@@ -69,7 +69,7 @@ public interface LinkAccessLogsMapper extends BaseMapper<LinkAccessLogsDO> {
             "    t_link tl INNER JOIN " +
             "    t_link_access_logs tlal ON tl.full_short_url = tlal.full_short_url " +
             "WHERE " +
-            "    tl.gid = #{param.gid} " +
+            "    tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = '0' " +
             "    AND tlal.create_time BETWEEN #{param.startDate} and #{param.endDate} " +
@@ -95,7 +95,7 @@ public interface LinkAccessLogsMapper extends BaseMapper<LinkAccessLogsDO> {
             "        t_link_access_logs tlal ON tl.full_short_url = tlal.full_short_url " +
             "    WHERE " +
             "        tlal.full_short_url = #{param.fullShortUrl} " +
-            "        AND tl.gid = #{param.gid} " +
+            "        AND tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "        AND tl.enable_status = #{param.enableStatus} " +
             "        AND tl.del_flag = '0' " +
             "    GROUP BY " +
@@ -118,7 +118,7 @@ public interface LinkAccessLogsMapper extends BaseMapper<LinkAccessLogsDO> {
             "    t_link_access_logs tlal ON tl.full_short_url = tlal.full_short_url " +
             "WHERE " +
             "    tlal.full_short_url = #{fullShortUrl} " +
-            "    AND tl.gid = #{gid} " +
+            "    AND tl.gid = #{gid} AND tl.tenant_id = #{tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = #{enableStatus} " +
             "    AND tlal.user IN " +
@@ -130,6 +130,7 @@ public interface LinkAccessLogsMapper extends BaseMapper<LinkAccessLogsDO> {
             "</script>")
     List<Map<String, Object>> selectUvTypeByUsers(
             @Param("gid") String gid,
+            @Param("tenantId") long tenantId,
             @Param("fullShortUrl") String fullShortUrl,
             @Param("enableStatus") Integer enableStatus,
             @Param("startDate") String startDate,
@@ -151,7 +152,7 @@ public interface LinkAccessLogsMapper extends BaseMapper<LinkAccessLogsDO> {
             "    t_link tl INNER JOIN " +
             "    t_link_access_logs tlal ON tl.full_short_url = tlal.full_short_url " +
             "WHERE " +
-            "    tl.gid = #{gid} " +
+            "    tl.gid = #{gid} AND tl.tenant_id = #{tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = '0' " +
             "    AND tlal.user IN " +
@@ -163,6 +164,7 @@ public interface LinkAccessLogsMapper extends BaseMapper<LinkAccessLogsDO> {
             "</script>")
     List<Map<String, Object>> selectGroupUvTypeByUsers(
             @Param("gid") String gid,
+            @Param("tenantId") long tenantId,
             @Param("startDate") String startDate,
             @Param("endDate") String endDate,
             @Param("userAccessLogsList") List<String> userAccessLogsList
@@ -180,7 +182,7 @@ public interface LinkAccessLogsMapper extends BaseMapper<LinkAccessLogsDO> {
             "    t_link_access_logs tlal ON tl.full_short_url = tlal.full_short_url " +
             "WHERE " +
             "    tlal.full_short_url = #{param.fullShortUrl} " +
-            "    AND tl.gid = #{param.gid} " +
+            "    AND tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = #{param.enableStatus} " +
             "    AND tlal.create_time BETWEEN #{param.startDate} and #{param.endDate} " +
@@ -199,7 +201,7 @@ public interface LinkAccessLogsMapper extends BaseMapper<LinkAccessLogsDO> {
             "    t_link tl INNER JOIN " +
             "    t_link_access_logs tlal ON tl.full_short_url = tlal.full_short_url " +
             "WHERE " +
-            "    tl.gid = #{param.gid} " +
+            "    tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = '0' " +
             "    AND tlal.create_time BETWEEN #{param.startDate} and #{param.endDate} " +
@@ -213,7 +215,7 @@ public interface LinkAccessLogsMapper extends BaseMapper<LinkAccessLogsDO> {
             "    t_link tl " +
             "    INNER JOIN t_link_access_logs tlal ON tl.full_short_url = tlal.full_short_url " +
             "WHERE " +
-            "    tl.gid = #{param.gid} " +
+            "    tl.gid = #{param.gid} AND tl.tenant_id = #{param.tenantId} " +
             "    AND tl.del_flag = '0' " +
             "    AND tl.enable_status = '0' " +
             "    AND tlal.create_time BETWEEN #{param.startDate} and #{param.endDate} " +

@@ -39,6 +39,6 @@ public class UserConfiguration implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(userTransmitInterceptor)
-                .addPathPatterns("/**");
+                .addPathPatterns("/api/short-link/v1/**");
     }
 }

@@ -45,6 +45,10 @@ public class GroupDO extends BaseDO {
      */
     private String gid;
 
+    private Long tenantId;
+
+    private Long createdByUserId;
+
     /**
      * 分组名称
      */
